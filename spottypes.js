@@ -242,7 +242,8 @@ export const SPOT_TYPES = {
       if (!('src' in spot.usdz)) spot.usdz.src = '';
       if (!('previewAssetId' in spot.usdz)) spot.usdz.previewAssetId = null;
     },
-    isReady(spot) { return !!(spot.usdz && spot.usdz.src); },
+    // ファイルの名前が入っていて、しかもサイトに置いてあるとき（app.js が確かめた結果が ctx.fileMissing）だけ「そろっている」
+    isReady(spot, ctx) { return !!(spot.usdz && spot.usdz.src) && !(ctx && ctx.fileMissing && ctx.fileMissing(spot.usdz.src)); },
     settings(spot, ctx) {
       this.create(spot);
       const src = el('input', {
@@ -251,11 +252,17 @@ export const SPOT_TYPES = {
       });
       return field('3Dモデルのファイル名',
         el('p', { class: 'hint' }, '3学期に使う予定の機能です。サイトの中のファイルの場所を書きます。'),
-        src);
+        src,
+        spot.usdz.src && ctx.fileMissing && ctx.fileMissing(spot.usdz.src)
+          ? el('p', { class: 'hint' }, 'このファイルは、まだサイトに置かれていません（準備中）。地図では灰色になります。') : null);
     },
     open(spot, ctx) {
       this.create(spot);
       if (!spot.usdz.src) { ctx.guide('ここに3Dモデルをつなごう', '3Dモデルは3学期に使う予定です。'); return; }
+      if (ctx.fileMissing && ctx.fileMissing(spot.usdz.src)) {
+        ctx.guide('ARは、いま準備中です', 'この3Dモデルのファイルは、まだ置かれていません。先生が用意すると見られるようになります。');
+        return;
+      }
       const prev = ctx.assetUrl(spot.usdz.previewAssetId) || USDZ_PLACEHOLDER;
       // AR Quick Look は rel="ar" と、子の img が必要
       ctx.openMedia(spot.label, el('div', {},

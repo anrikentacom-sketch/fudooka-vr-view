@@ -2,6 +2,7 @@
 import { MapView } from './map.js';
 import { SPOT_TYPES, typeDef, el } from './spottypes.js';
 import { importImageFile } from './imageimport.js';
+import { copyLinkFlow, countImported, readHashParam, unpackParam } from './sharelink.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const FORMAT = 'fudooka-vr-map';
@@ -9,7 +10,10 @@ const VERSION = 1;
 
 // 「見本から選ぶ」に出す画像（先生が samples/ に置いたもの）。増やすときはここに足す。
 const SAMPLES = {
-  floor: [{ src: 'samples/floor-campus.jpg', name: '校舎の鳥瞰イラスト', width: 1630, height: 742 }],
+  floor: [
+    { src: 'samples/floor-campus.jpg', name: '校舎の鳥瞰イラスト', width: 1630, height: 742 },
+    { src: 'samples/plans/school-top.png', name: '校舎の略図（3Dを真上から）', width: 1680, height: 1880 },
+  ],
   // group は見出し。同じ group が続く間は1つの見出しの下にならぶ。場所（棟・階）は、本人が確かめたことだけ書く。
   pano: [
     { group: '情報学習室の中（教科研究棟3階）', src: 'samples/pano/pano-068.jpg', name: '情報学習室の中（写真068）', width: 2048, height: 1024 },
@@ -30,7 +34,7 @@ const SAMPLES = {
   photo: [],
 };
 const PICK_TEXT = {
-  floor: { title: '平面図（地図）を選ぶ', note: '見本から選ぶか、この端末の画像ファイルを選べます。' },
+  floor: { title: '平面図（地図）を選ぶ', note: '卒業生の平面図や、先生が用意した図、この iPad の画像も選べます。紙の図は真上からまっすぐ撮る。PDF はスクリーンショットにしてね。' },
   pano: { title: '360度写真を選ぶ', note: '魚眼2枚（Insta360 の .insp を JPEG にしたもの）も、そのまま選べます。自動で360度写真に変換します。' },
   photo: { title: '写真を選ぶ', note: '見本から選ぶか、この端末の画像ファイルを選べます。' },
 };
@@ -95,7 +99,7 @@ function assetUrl(id) {
 function addSampleAsset(sample) {
   for (const [id, a] of Object.entries(doc.assets)) if (a.src === sample.src) return id;
   const id = uid('a-');
-  doc.assets[id] = { kind: 'image', mime: 'image/jpeg', name: sample.src.split('/').pop(), width: sample.width, height: sample.height, src: sample.src };
+  doc.assets[id] = { kind: 'image', mime: /\.png$/i.test(sample.src) ? 'image/png' : 'image/jpeg', name: sample.src.split('/').pop(), width: sample.width, height: sample.height, src: sample.src };
   return id;
 }
 function addAsset(asset) { const id = uid('a-'); doc.assets[id] = asset; return id; }
@@ -278,7 +282,7 @@ function saveFlow() {
 
 // ---- JSON をコピーする／文字で見る（ダウンロードが止められる場所用） ----
 /** 軽い版：配置だけ（見本の src 参照は残し、取り込み写真の data は外す）。重い版：まるごと */
-function jsonText(heavy) {
+function jsonText(heavy, compact = false) {
   const out = { ...doc, updatedAt: nowIso(), assets: { ...doc.assets } };
   pruneAssets(out);
   if (!heavy) {
@@ -286,7 +290,38 @@ function jsonText(heavy) {
       if (a && typeof a === 'object' && 'data' in a) { const { data, ...rest } = a; out.assets[id] = rest; }
     }
   }
-  return JSON.stringify(out, null, 1);
+  return JSON.stringify(out, null, compact ? 0 : 1);
+}
+
+// ---- リンクをコピー（作品を URL の # 以下に入れて持ち帰る。取り込み写真は入らない） ----
+function copyLink() {
+  if (!doc) return;
+  const probe = { ...doc, assets: { ...doc.assets } };
+  pruneAssets(probe);
+  return copyLinkFlow({
+    makeText: () => jsonText(false, true),
+    imported: countImported(probe.assets),
+    askChoice, notify: (t) => toast(t, 5000),
+  }).catch(() => { guide('リンクをつくれませんでした', 'もう一度ためしてね。だめなときは「ファイルにも残す」を使ってね。'); });
+}
+
+// ---- 見本の外のファイル（AR の USDZ など）が、サイトに置いてあるか確かめる。無ければそのスポットは灰色（エラーにしない） ----
+const missingFiles = new Set();
+async function probeFiles() {
+  if (!doc || !/^https?:$/.test(location.protocol)) return;
+  const srcs = new Set();
+  for (const f of doc.floors) for (const s of f.spots) {
+    if (s && s.type === 'usdz' && s.usdz && typeof s.usdz.src === 'string' && s.usdz.src && !/^(https?:|data:|blob:)/i.test(s.usdz.src)) srcs.add(s.usdz.src);
+  }
+  const d = doc;
+  await Promise.all([...srcs].map(async (src) => {
+    let ok = false;
+    try { const r = await fetch(src, { method: 'HEAD', cache: 'no-cache' }); ok = r.ok; } catch (_) { ok = false; }
+    if (ok) missingFiles.delete(src); else missingFiles.add(src);
+  }));
+  if (doc !== d) return;
+  if (current === 'view') mapView.setSpots(floor().spots, null, isReady, isKnown);
+  else if (current === 'edit') renderEdit(false);
 }
 function jxShowText() {
   const heavy = $('#jx-heavy').checked;
@@ -821,6 +856,7 @@ function show(id) {
 
 const ctx = {
   assetUrl, chooseImage, openPano, openStreetView, openMedia, guide, toast,
+  fileMissing: (src) => missingFiles.has(src),   // サイトに置いていないファイル（確かめ済みのもの）か
   isEditing: () => current === 'edit',
   changed(opts = {}) {
     if (!doc) return;
@@ -847,6 +883,7 @@ function startEdit() {
   renderEdit(true);
   renderSaveStatus();
   if (!assetUrl(floor().imageAssetId)) $('#tool-hint').textContent = '';
+  probeFiles();
 }
 
 function renderEdit(panel = true) {
@@ -936,6 +973,26 @@ function startView(from) {
   { const a = $('#link-sv-walk'); if (a) a.hidden = from !== 'start'; }   // 見本のときだけ、ストリートビューの見本へ行ける
   mapView.setImage(assetUrl(floor().imageAssetId));
   mapView.setSpots(floor().spots, null, isReady, isKnown);
+  probeFiles();
+}
+
+// ---- リンクで開く（URL の # 以下に作品が入っているとき） ----
+/** #w= か #j= があれば作品として開いて true。壊れていたらやさしい案内を出して true（スタート画面は出したまま）。無ければ false */
+async function openFromHash() {
+  const p = readHashParam();
+  if (!p) return false;
+  try {
+    const d = await acceptDoc(await unpackParam(p));
+    if (!d) { startScreen(); return true; }
+    doc = d; selectedId = null; placing = false;
+    startView('link');
+  } catch (e) {
+    startScreen();
+    const text = e && e.message ? e.message : 'リンクが短すぎるか、壊れています。';
+    $('#start-msg').textContent = text;
+    guide('リンクを開けませんでした', text);
+  }
+  return true;
 }
 
 // ---- スタート画面 ----
@@ -1040,6 +1097,8 @@ function init() {
   };
   $('#doc-title').oninput = (e) => { doc.title = e.target.value; scheduleSave(); };
   $('#edit-save').onclick = saveFlow;
+  $('#edit-copylink').onclick = copyLink;
+  $('#view-copylink').onclick = copyLink;
   wireJx();
   $('#edit-view').onclick = () => { startView('edit'); };
   const pickFloor = async () => {
@@ -1053,9 +1112,9 @@ function init() {
   // 見る
   $('#view-back').onclick = () => { if (viewFrom === 'edit') startEdit(); else startScreen(); };
   $('#view-edit').onclick = async () => {
-    if (viewFrom === 'start') {
-      // 見本（見る専用）から入るとき：見本のコピーを編集することになり、自動保存に入る
-      if (!(await okToReplaceAutosave('この見本をコピーして編集する'))) return;
+    if (viewFrom === 'start' || viewFrom === 'link') {
+      // 見本・リンクで開いた地図（見る専用）から入るとき：そのコピーを編集することになり、自動保存に入る
+      if (!(await okToReplaceAutosave(viewFrom === 'link' ? 'このリンクの地図をコピーして編集する' : 'この見本をコピーして編集する'))) return;
       startEdit(); scheduleSave();
       return;
     }
@@ -1067,7 +1126,9 @@ function init() {
   bindStreetViewButtons();
   $('#media-close').onclick = () => { $('#overlay-media').hidden = true; $('#media-body').replaceChildren(); };
 
-  startScreen();
+  // リンクで開かれたとき（URL に #w= か #j=）は、スタート画面を出さずに見る画面へ。同じタブでリンクを貼りかえたときも開く
+  openFromHash().then((opened) => { if (!opened) startScreen(); });
+  window.addEventListener('hashchange', () => { if (readHashParam()) openFromHash(); });
 
   // オフライン用（https か localhost のときだけ）
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

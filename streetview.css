@@ -21,7 +21,7 @@
 /* ---- 上の帯（いまどこ・次は何） ---- */
 #screen-edit { background: var(--bg); }
 .st-top {
-  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px;
+  display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 8px;
   padding: 6px 12px; background: var(--panel); border-bottom: 2px solid var(--line);
 }
 .st-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -36,8 +36,9 @@
 .st-todo b { color: var(--primary); }
 .st-todo.lead1 { font-size: 19px; font-weight: 700; padding: 10px 12px; }
 @media (orientation: portrait) {
-  .st-top { grid-template-columns: auto 1fr auto; grid-template-areas: "home hist save" "tabs tabs tabs"; }
+  .st-top { grid-template-columns: auto 1fr auto auto; grid-template-areas: "home hist link save" "tabs tabs tabs tabs"; }
   .st-home { grid-area: home; justify-self: start; }
+  .st-copylink { grid-area: link; }
   .st-hist { grid-area: hist; justify-self: start; }
   .st-tabs { grid-area: tabs; }
   .st-save { grid-area: save; }

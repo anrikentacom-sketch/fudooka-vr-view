@@ -10,8 +10,9 @@ import { PANO_SAMPLES, PLAN_SAMPLES, COURSES, courseItems, courseComplete, cours
 import { importImageFile } from './imageimport.js';
 import { createPanoUi } from './panoui.js';
 import { MapView } from './map.js';
+import { copyLinkFlow, countImported, readHashParam, unpackParam } from './sharelink.js';
 
-const $ = (s, r = document) => r.querySelector(s);
+const $ =(s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -47,6 +48,7 @@ const defaultUi = () => ({ step: 1, index: 0, back: true, coached: false, walked
 let ui = defaultUi();            // この iPad に覚えておく画面の状態（自動保存の 'ui'）
 let walkMode = false;            // 見本を歩くだけ（つくる機能なし・自動保存なし）
 let walkFromStart = false;       // はじめの画面のボタンから入った（URL の ?walk=sample ではない）
+let walkLinkDoc = null;          // リンク（#w=）で開いた作品。「歩く」画面で見ているとき、コピーして直す元になる
 let sel = null;                  // ステップ②で選んでいる矢印
 let viewer = null, viewerSig = '', enterToken = 0;
 let panoUi = null;
@@ -182,7 +184,7 @@ window.addEventListener('pagehide', flushSave);
 
 /** 自動保存の「だいたいの中身」。無ければ null。写真ごと読まないよう meta を使う */
 async function getLocalMeta() {
-  if (!canSave()) return null;
+  if (!AUTOSAVE) return null;   // 歩く画面（walkMode）でも読む：「コピーして直す」が、いまの自動保存を確かめずに上書きしないように
   try {
     let m = await idbGet('meta');
     if (!m) { const d = await idbGet('current'); if (d && d.format === SV_FORMAT) m = metaOf(d); }
@@ -245,7 +247,7 @@ function exportDoc() {
 
 // ---- JSON をコピーする／文字で見る（ダウンロードが止められる場所用） ----
 /** 軽い版：配置と矢印だけ（見本の src 参照は残し、取り込み写真の data は外す）。重い版：まるごと */
-function jsonText(heavy) {
+function jsonText(heavy, compact = false) {
   const out = { ...doc, updatedAt: nowIso(), assets: { ...doc.assets } };
   pruneAssets(out);
   if (!heavy) {
@@ -253,7 +255,33 @@ function jsonText(heavy) {
       if (a && typeof a === 'object' && 'data' in a) { const { data, ...rest } = a; out.assets[id] = rest; }
     }
   }
-  return JSON.stringify(out, null, 1);
+  return JSON.stringify(out, null, compact ? 0 : 1);
+}
+
+// ---- リンクをコピー（作品を URL の # 以下に入れて持ち帰る。取り込み写真は入らない） ----
+function copyLink() {
+  if (!doc) return;
+  const probe = { ...doc, assets: { ...doc.assets } };
+  pruneAssets(probe);
+  return copyLinkFlow({
+    makeText: () => jsonText(false, true),
+    imported: countImported(probe.assets),
+    askChoice, notify: (t) => toast(t, { ms: 5000 }),
+  }).catch(() => { guide('リンクをつくれませんでした', 'もう一度ためしてね。だめなときは「ファイルにも残す」を使ってね。'); });
+}
+
+/** URL の # 以下（#w= か #j=）の作品を読む。無ければ null。壊れていれば { error } */
+async function readLinkDoc() {
+  const p = readHashParam();
+  if (!p) return null;
+  try {
+    const raw = await unpackParam(p);
+    const bad = checkSvDoc(raw);
+    if (bad) throw new Error(raw && raw.format && raw.format !== SV_FORMAT ? 'このリンクは「ストリートビュー」の作品ではありません。地図の作品のリンクは、地図のページで開いてね。' : 'リンクが短すぎるか、壊れています。もう一度リンクをコピーして、開きなおしてね。');
+    return { doc: acceptSvDoc(raw) };
+  } catch (e) {
+    return { error: (e && e.message) || 'リンクが短すぎるか、壊れています。' };
+  }
 }
 function jxShowText() {
   const view = $('#jx-view'), ta = $('#jx-text');
@@ -637,7 +665,7 @@ function showScreen(name) {
 function showStart() {
   closeViewer();
   if ($('#dlg-preview').open) $('#dlg-preview').close();
-  walkMode = false; doc = null;
+  walkMode = false; doc = null; walkLinkDoc = null;
   histReset();
   showScreen('start');
   $('#start-msg').textContent = '';
@@ -696,25 +724,40 @@ async function loadSampleDoc() {
 async function copySampleAndEdit() {
   if (!SV_EDIT || window.__SINGLE_FILE) return;
   let d;
-  try { d = await loadSampleDoc(); } catch (_) {
-    const m = '見本を読みこめませんでした。先生が用意したURLから開いてね。';
-    if (!$('#screen-start').hidden) $('#start-msg').textContent = m; else guide('見本を開けませんでした', m);
-    return;
+  const fromLink = !!walkLinkDoc;   // リンクで開いた作品をコピーして直すとき
+  if (fromLink) d = JSON.parse(JSON.stringify(walkLinkDoc));
+  else {
+    try { d = await loadSampleDoc(); } catch (_) {
+      const m = '見本を読みこめませんでした。先生が用意したURLから開いてね。';
+      if (!$('#screen-start').hidden) $('#start-msg').textContent = m; else guide('見本を開けませんでした', m);
+      return;
+    }
   }
-  if (!(await okToReplaceAutosave('見本のコピーで始める'))) return;
+  if (!(await okToReplaceAutosave(fromLink ? 'このリンクの作品をコピーして直す' : '見本のコピーで始める'))) return;
   const t = new Date();
-  d.title = `見本のコピー ${t.getMonth() + 1}月${t.getDate()}日 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-  d.author = '';
+  if (!fromLink) {
+    d.title = `見本のコピー ${t.getMonth() + 1}月${t.getDate()}日 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+    d.author = '';
+  }
   d.createdAt = d.updatedAt = nowIso();
   walkFromStart = false;
-  openDoc(d, { step: 1, sampleCopy: true });
+  walkLinkDoc = null;
+  history.replaceState(null, '', location.pathname);   // 自分のコピーになったので、リンクの # は外す
+  openDoc(d, { step: 1, sampleCopy: !fromLink });
   scheduleSave(); saveUi();
 }
 
-/** 見本を歩くだけの画面（つくる機能なし・自動保存なし） */
-async function startWalk(fromStart) {
+/** リンクで開いた作品を、歩くだけの画面で開く（つくる機能なし・自動保存なし） */
+function startWalkLink(d) {
+  walkLinkDoc = d;
+  startWalk(false, d);
+}
+
+/** 見本（またはリンクで開いた作品 linkDoc）を歩くだけの画面（つくる機能なし・自動保存なし） */
+async function startWalk(fromStart, linkDoc = null) {
   try {
-    const d = await loadSampleDoc();
+    const d = linkDoc || await loadSampleDoc();
+    if (!linkDoc) walkLinkDoc = null;
     walkMode = true; walkFromStart = !!fromStart;
     doc = d;
     ui = { ...defaultUi(), back: ui.back, coached: ui.coached, nums: ui.nums, step: 3 };
@@ -738,6 +781,8 @@ function applyMode() {
   $('.st-hist').hidden = walkMode;
   $('#s3-main').hidden = walkMode;
   $('#s3-copy').hidden = !(walkMode && SV_EDIT && !window.__SINGLE_FILE);   // 体験用・1枚版では出さない
+  $('#s3-copy').textContent = walkLinkDoc ? 'このリンクの作品をコピーして直す' : 'この見本をコピーして直す';
+  $('#st-copylink').hidden = !SV_EDIT || !!window.__SINGLE_FILE;   // 体験用・1枚版では、リンクをつくるボタンは出さない
   $('#s3-copyphoto').hidden = walkMode;
 }
 
@@ -2547,6 +2592,7 @@ function bindEdit() {
   $('#doc-title').oninput = (e) => { doc.title = e.target.value; changed('title'); renderStep4Warn(); };
   $('#doc-author').oninput = (e) => { doc.author = e.target.value; changed('author'); renderStep4Warn(); };
   $('#s4-main').onclick = exportDoc;
+  $('#st-copylink').onclick = copyLink;
   wireJx();
 }
 function renderStep4Warn() { $('#s4-warn').hidden = !!ui.exported; }
@@ -2574,7 +2620,10 @@ async function init() {
   // 見本をコピーして直す：つくる用ページだけ。1枚版（写真3枚）・体験用では出さない
   $('#btn-copy-sample').hidden = !SV_EDIT || !!window.__SINGLE_FILE;
 
-  if (!SV_EDIT || PARAMS.get('walk') === 'sample') {
+  const linked = await readLinkDoc();   // URL に #w= か #j= があるか（あれば、見る＝歩く画面で開く）
+  if (linked && linked.doc) {
+    startWalkLink(linked.doc);
+  } else if (!SV_EDIT || PARAMS.get('walk') === 'sample') {
     // 数値の帯を「出す」にした人は、見本を歩くときも出したまま（自動保存の ui の nums だけ引きつぐ）
     try { const u = (AUTOSAVE && SV_EDIT) ? await idbGet('ui') : null; if (u && u.nums === 'show') ui = { ...ui, nums: 'show' }; } catch (_) { /* 無視 */ }
     startWalk(false);   // 体験用ページ：はじめの画面を出さずに、見本をすぐ歩けるようにする
@@ -2588,6 +2637,15 @@ async function init() {
     } catch (_) { /* 無視 */ }
     showStart();
   }
+  if (linked && linked.error) {
+    // 壊れたリンク：やさしい案内を出す（はじめの画面・体験用では見本が開く）
+    $('#start-msg').textContent = linked.error;
+    guide('リンクを開けませんでした', linked.error);
+  }
+  window.addEventListener('hashchange', async () => {
+    const l = await readLinkDoc();
+    if (l && l.doc) startWalkLink(l.doc); else if (l && l.error) guide('リンクを開けませんでした', l.error);
+  });
 
   // オフライン用（https か localhost のときだけ）
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

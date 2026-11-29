@@ -65,6 +65,7 @@
       <button id="st-undo" class="btn" type="button" disabled>1つもどす</button>
       <button id="st-redo" class="btn" type="button" disabled>やり直す</button>
     </span>
+    <button id="st-copylink" class="btn st-copylink" type="button">リンクをコピー</button>
     <span id="st-save" class="st-save" role="status"></span>
   </header>
   <p id="st-todo" class="st-todo"><b id="st-todo-label">やること：</b><span id="st-todo-text"></span></p>
@@ -429,6 +430,17 @@
   <h3 id="ask-title"></h3>
   <p id="ask-msg"></p>
   <div id="ask-buttons" class="btn-col"></div>
+</dialog>
+
+<!-- 「リンクをコピー」の結果（コピーできなかったとき・長すぎるときに文字で出す） -->
+<dialog id="dlg-link">
+  <h3 id="link-title">リンクを出しました</h3>
+  <p id="link-msg"></p>
+  <textarea id="link-text" class="jx-text" readonly rows="5" aria-label="リンクの文字（タップで全部えらびます）"></textarea>
+  <div class="dlg-actions" style="gap:8px">
+    <button id="link-copy2" class="btn primary" type="button">もう一度コピー</button>
+    <button id="link-close" class="btn" type="button">とじる</button>
+  </div>
 </dialog>
 
 <div id="toast" class="toast st-toast" role="status" hidden>

@@ -16,7 +16,7 @@
 </script>
 <style>
 /* 体験用：つくる機能（やってみよう の区画・編集）を出さない。デモの3つのボタン（地図・ストリートビュー・3D）だけ出す */
-#sec-make, #btn-new, #btn-open-file, #btn-open-local, #local-box, #view-edit, #view-back { display: none !important; }
+#sec-make, #btn-new, #btn-open-file, #btn-open-local, #local-box, #view-edit, #view-back, #edit-copylink, #view-copylink { display: none !important; }
 </style>
 </head>
 <body>
@@ -91,6 +91,7 @@
       <input id="doc-title" type="text" placeholder="題名（例：不動岡高校 校内案内 3班）" autocomplete="off">
     </label>
     <button id="edit-save" class="btn" aria-describedby="save-note">ファイルにも残す</button>
+    <button id="edit-copylink" class="btn" type="button">リンクをコピー</button>
     <button id="edit-view" class="btn primary">できあがりを見る</button>
   </header>
   <div class="edit-body">
@@ -134,6 +135,7 @@
     <h2 id="view-title" class="bar-title"></h2>
     <!-- 見本を見ているときだけ app.js が出す（ストリートビューの見本を歩く）。1枚版では CSS で隠す -->
     <a id="link-sv-walk" class="btn" href="streetview.html?walk=sample" hidden>ストリートビューで歩く（見本）</a>
+    <button id="view-copylink" class="btn" type="button">リンクをコピー</button>
     <button id="view-edit" class="btn">この地図を編集する</button>
   </header>
   <p class="hint view-hint">地図の丸いマークをタップすると、その場所が見られます。灰色のマークは、まだ写真がつながっていない場所です。</p>
@@ -243,6 +245,17 @@
   <h3 id="ask-title"></h3>
   <p id="ask-msg"></p>
   <div id="ask-buttons" class="btn-col"></div>
+</dialog>
+
+<!-- 「リンクをコピー」の結果（コピーできなかったとき・長すぎるときに文字で出す） -->
+<dialog id="dlg-link">
+  <h3 id="link-title">リンクを出しました</h3>
+  <p id="link-msg"></p>
+  <textarea id="link-text" class="jx-text" readonly rows="5" aria-label="リンクの文字（タップで全部えらびます）"></textarea>
+  <div class="dlg-actions" style="gap:8px">
+    <button id="link-copy2" class="btn primary" type="button">もう一度コピー</button>
+    <button id="link-close" class="btn" type="button">とじる</button>
+  </div>
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
