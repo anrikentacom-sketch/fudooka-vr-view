@@ -30,6 +30,7 @@ export class MapView {
     stage.addEventListener('pointercancel', (e) => this._up(e, true));
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
+      if (this.locked) return;
       this._zoomAt(e.clientX, e.clientY, this.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
     }, { passive: false });
     new ResizeObserver(() => this._fit(false)).observe(stage);
@@ -57,16 +58,111 @@ export class MapView {
       if (isKnown && !isKnown(sp)) cls.push('unknown');
       else cls.push(isReady(sp) ? 'ready' : 'empty');
       if (sp.id === selectedId) cls.push('selected');
+      if (sp.cls) cls.push(sp.cls);   // 呼び出し側が足す印（例：ミニマップの「いまの写真」）
+      const no = sp.no != null ? String(sp.no) : String(i + 1);   // 丸の中の文字（無ければ、並びの番号）
       const b = el('button', {
         class: cls.join(' '), type: 'button', 'data-id': sp.id,
-        'aria-label': `${i + 1}番 ${sp.label || '名前なし'}`,
-      }, el('span', { class: 'dot' }, String(i + 1)), el('span', { class: 'chip' }, sp.label || ''));
+        'aria-label': sp.aria || `${no}番 ${sp.label || '名前なし'}`,
+      }, el('span', { class: 'dot' }, no), el('span', { class: 'chip' }, sp.label || ''));
       b.style.left = sp.x * 100 + '%';
       b.style.top = sp.y * 100 + '%';
       this.layer.append(b);
     });
     this._layoutChips();
   }
+
+  // ---- ストリートビュー用の足し算（呼ばなければ、今までと同じ） ----
+  /** 線を描く：[{x1,y1,x2,y2,dashed}]（0〜1の割合）。地図の絵の上・丸の下。拡大しても太さは同じ。白い太い線の上に色の線を重ねる */
+  setLines(lines) {
+    const NS = 'http://www.w3.org/2000/svg';
+    if (!this.svg) {
+      this.svg = document.createElementNS(NS, 'svg');
+      this.svg.setAttribute('class', 'map-lines');
+      this.svg.setAttribute('viewBox', '0 0 1 1');
+      this.svg.setAttribute('preserveAspectRatio', 'none');
+      this.svg.setAttribute('aria-hidden', 'true');
+      this.world.insertBefore(this.svg, this.layer);
+    }
+    this.svg.replaceChildren();
+    for (const [cls, w] of [['halo', 9], ['line', 5]]) {
+      for (const l of lines || []) {
+        const p = document.createElementNS(NS, 'line');
+        p.setAttribute('class', `map-${cls}${l.dashed ? ' dashed' : ''}`);
+        p.setAttribute('x1', l.x1); p.setAttribute('y1', l.y1); p.setAttribute('x2', l.x2); p.setAttribute('y2', l.y2);
+        p.setAttribute('vector-effect', 'non-scaling-stroke');
+        p.setAttribute('stroke-width', String(w));
+        p.setAttribute('stroke-linecap', 'round');
+        if (l.dashed) p.setAttribute('stroke-dasharray', '10 10');
+        this.svg.append(p);
+      }
+    }
+  }
+
+  /** いまの位置の扇：{x, y, bearing}（bearing は上が0・時計回りの度。null なら扇を出さない）。null を渡すと消す。扇の大きさは画面の上で一定 */
+  setMarker(m) {
+    if (!m || m.bearing == null || !isFinite(m.bearing)) {
+      if (this.fan) { this.fan.remove(); this.fan = null; }
+      return;
+    }
+    if (!this.fan) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '-64 -64 128 128'); svg.setAttribute('width', '128'); svg.setAttribute('height', '128');
+      const path = document.createElementNS(NS, 'path');
+      // 中心から上へ、60°（左右30°ずつ）に開く扇。半径 60
+      path.setAttribute('d', 'M0 0 L-30 -51.96 A60 60 0 0 1 30 -51.96 Z');
+      svg.append(path);
+      this.fan = el('div', { class: 'mm-fan', 'aria-hidden': 'true' }, svg);
+      this.world.insertBefore(this.fan, this.layer);
+    }
+    this.fan.style.left = m.x * 100 + '%';
+    this.fan.style.top = m.y * 100 + '%';
+    this.fan.style.setProperty('--rot', m.bearing + 'deg');
+    this.fan.dataset.bearing = String(Math.round(m.bearing * 10) / 10);
+  }
+
+  /** 点（{x,y} の割合）の集まりが画面に収まるように、拡大・移動する（まわりに pad の割合の余白。倍率は fitS の1〜8倍） */
+  fitTo(points, pad = 0.15) {
+    const pts = (points || []).filter((p) => p && isFinite(p.x + p.y));
+    if (!this.w || !this.stage.clientWidth || !this.stage.clientHeight) { this._pend = { pts, pad }; return; }   // まだ読めていない：読めたら
+    this._pend = null;
+    if (!pts.length) { this.s = this.fitS; this._apply(); return; }
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const cw = this.stage.clientWidth, ch = this.stage.clientHeight;
+    const bw = Math.max((x1 - x0) * this.w * (1 + 2 * pad), 1), bh = Math.max((y1 - y0) * this.h * (1 + 2 * pad), 1);
+    let s = Math.min(cw / bw, ch / bh);
+    s = pts.length === 1 ? this.fitS * 3 : s;
+    s = Math.min(this.fitS * 8, Math.max(this.fitS, s));
+    this.s = s;
+    this.tx = cw / 2 - ((x0 + x1) / 2) * this.w * s;
+    this.ty = ch / 2 - ((y0 + y1) / 2) * this.h * s;
+    this._apply();
+  }
+  /** その点（割合）を画面のまんなかへ（倍率は変えない） */
+  centerOn(x, y) {
+    if (!this.w) return;
+    this.tx = this.stage.clientWidth / 2 - x * this.w * this.s;
+    this.ty = this.stage.clientHeight / 2 - y * this.h * this.s;
+    this._apply();
+  }
+  /** その点（割合）が、いま画面に見えているか（margin は画面の端からの余白 px） */
+  isInView(x, y, margin = 0) {
+    const px = this.tx + x * this.w * this.s, py = this.ty + y * this.h * this.s;
+    return px >= margin && py >= margin && px <= this.stage.clientWidth - margin && py <= this.stage.clientHeight - margin;
+  }
+  /** 画面の点（clientX/Y）に、中心がいちばん近い丸（maxDist px 以内）。無ければ null */
+  _nearestSpot(cx, cy, maxDist) {
+    let best = null, bd = maxDist;
+    for (const b of this.layer.querySelectorAll('.spot')) {
+      const r = b.getBoundingClientRect();
+      const d = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy);
+      if (d <= bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+  /** true にすると、なぞっても・2本指でも・ホイールでも地図は動かない（丸のタップは効く） */
+  setLocked(b) { this.locked = !!b; }
 
   /** 名前の札（chip）が、ほかの丸や札と重ならないように、右・左・下・上から置き場所を選ぶ（拡大・縮小のたびに選びなおす） */
   _layoutChips() {
@@ -130,6 +226,7 @@ export class MapView {
       this.ty = (ch - this.h * this.s) / 2;
     }
     this._apply();
+    if (this._pend) { const p = this._pend; this.fitTo(p.pts, p.pad); }   // fitTo を、地図が読めるより前に呼ばれていたとき
   }
   _apply() {
     const cw = this.stage.clientWidth, ch = this.stage.clientHeight;
@@ -161,7 +258,8 @@ export class MapView {
   _down(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     try { this.stage.setPointerCapture(e.pointerId); } catch (_) { /* 無視 */ }
-    const spotEl = e.target.closest ? e.target.closest('.spot') : null;
+    let spotEl = e.target.closest ? e.target.closest('.spot') : null;
+    if (this.opts.nearestSpot) spotEl = this._nearestSpot(e.clientX, e.clientY, 24);   // 丸が重なっているとき（小さいミニマップ）は、いちばん近い丸
     this.ptrs.set(e.pointerId, {
       x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), spotEl, timer: null,
     });
@@ -191,6 +289,10 @@ export class MapView {
     p.x = e.clientX; p.y = e.clientY;
     const g = this.gesture;
     if (!g) return;
+    if (this.locked && g.type !== 'drag') {   // 固定中：地図は動かさない（8px 動かしたら、タップではなくなる）
+      if (g.type === 'pan' && !g.moved && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 8) { clearTimeout(p.timer); g.moved = true; }
+      return;
+    }
     if (g.type === 'pinch' && this.ptrs.size >= 2) {
       const [a, b] = [...this.ptrs.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;

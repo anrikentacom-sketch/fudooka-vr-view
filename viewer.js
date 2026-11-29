@@ -122,18 +122,24 @@ export class PanoViewer {
     this.start();
   }
 
-  /** 連続写真を delta 枚ぶん動く（-1 = まえ、+1 = つぎ）。向き（yaw/pitch/fov）はそのまま。読めなければ例外 */
-  go(delta) {
+  /** 連続写真を delta 枚ぶん動く（-1 = まえ、+1 = つぎ）。view（{yaw,pitch,fov?}）を渡したときだけ、新しい写真を出す瞬間にその向きにする（渡さなければ今の向きのまま）。読めなければ例外 */
+  go(delta, view) {
     const i = this.index + delta;
     if (i < 0 || i >= this.urls.length || i === this.index) return Promise.resolve();
-    return this._goTo(i);
+    return this._goTo(i, view);
   }
 
-  /** assetId の写真へ進む（ids に無ければ何もしない）。読めなければ例外 */
-  goToId(id) {
+  /** assetId の写真へ進む（ids に無ければ何もしない）。view は go と同じ。読めなければ例外 */
+  goToId(id, view) {
     const i = this.ids.indexOf(id);
     if (i < 0 || i === this.index) return Promise.resolve();
-    return this._goTo(i);
+    return this._goTo(i, view);
+  }
+
+  /** 矢印の大きさの倍率（既定 1。つくる画面の「矢印の大きさ」）。いまの矢印にもすぐ効く */
+  setArrowScale(s) {
+    this.arrowScale = (typeof s === 'number' && s > 0.2 && s < 4) ? s : 1;
+    for (const a of this.arrows) a.scale.set(ARROW_W * this.arrowScale, ARROW_H * this.arrowScale, 1);
   }
 
   // ---- ストリートビューの矢印 ----
@@ -222,7 +228,7 @@ export class PanoViewer {
       tex.colorSpace = THREE.SRGBColorSpace;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
       this._placeArrow(sp, l);
-      sp.scale.set(ARROW_W, ARROW_H, 1);
+      sp.scale.set(ARROW_W * (this.arrowScale || 1), ARROW_H * (this.arrowScale || 1), 1);
       sp.center.set(0.5, 1 - 128 / 360);   // 円の中心を、指定の向きに合わせる
       sp.renderOrder = 10;
       sp.userData.link = l;
@@ -247,8 +253,9 @@ export class PanoViewer {
       v.copy(sp.position).project(this.camera);
       const sx = rect.left + (v.x + 1) / 2 * rect.width, sy = rect.top + (1 - v.y) / 2 * rect.height;
       const dx = cx - sx, dy = cy - sy;
-      const half = Math.max(ARROW_CIRCLE_R * ppu * 1.2, 26);
-      const down = Math.max((ARROW_H - ARROW_W + ARROW_CIRCLE_R) * ppu * 1.1, 26);
+      const sc = this.arrowScale || 1;
+      const half = Math.max(ARROW_CIRCLE_R * sc * ppu * 1.2, 26);
+      const down = Math.max((ARROW_H - ARROW_W + ARROW_CIRCLE_R) * sc * ppu * 1.1, 26);
       if (Math.abs(dx) <= half && dy >= -half && dy <= down) {
         const d = Math.hypot(dx, dy);
         if (!best || d < best.d) best = { d, link: sp.userData.link };
@@ -258,7 +265,10 @@ export class PanoViewer {
   }
   _arrowTapped(link) {
     if (this.onArrow) { this.onArrow(link); return; }
-    this.goToId(link.to).catch(() => this.onError());
+    // 「着いたときの向き」（link.arrive）があれば、その向きで着く。無い・形が悪いときは今までどおり向きを変えない
+    const a = link.arrive;
+    const ok = a && typeof a === 'object' && typeof a.yaw === 'number' && typeof a.pitch === 'number' && isFinite(a.yaw + a.pitch);
+    this.goToId(link.to, ok ? a : null).catch(() => this.onError());
   }
 
   // ---- 写真（テクスチャ）のキャッシュ：いま表示中＋前後1枚ずつまで。それ以外は dispose ----
@@ -292,7 +302,7 @@ export class PanoViewer {
     this.pending.set(url, p);
     return p;
   }
-  async _goTo(i) {
+  async _goTo(i, view) {
     const token = ++this.token;
     const prevShown = this.shownIndex;
     this.index = i;
@@ -314,6 +324,7 @@ export class PanoViewer {
     }
     if (token !== this.token) return;   // もっと新しい切りかえが始まっている
     if (!this.cache.has(this.urls[i])) { throw new Error('写真を読みこめませんでした'); }
+    if (view && typeof view === 'object') this.setView(view);   // 新しい写真を出す直前に向きを変える（回転のアニメーションはしない）
     this.texture = tex;
     this.mat.map = tex; this.mat.color.set(0xffffff); this.mat.needsUpdate = true;
     this.shownIndex = i;

@@ -61,5 +61,15 @@ export const courseStopOf = (course, src) => { const st = course.stops.find((x) 
 /** 練習用の見本（ビルドで写真が減ったときは、残っている分だけ） */
 export const practiceSamples = () => PANO_SAMPLES.filter((s) => s.group === PRACTICE_GROUP);
 
+/**
+ * 教科研究棟3階・メディア棟3階・HR棟3階は、学校の教室配置図から描き直した図（内線番号なし）。鳥瞰イラストは斜めの絵なので、距離と向きは正確ではない。
+ */
+export const PLAN_SAMPLES = [
+  { src: 'samples/plans/kyoka-3f.png', name: '教科研究棟3階（描き直した図）', kind: 'floor', width: 3200, height: 1040 },
+  { src: 'samples/floor-campus.jpg', name: '校舎の鳥瞰イラスト', kind: 'bird', width: 1630, height: 742 },
+];
+/** 見本の平面図の assetId（samples/plans/kyoka-3f.png → a-plan-kyoka-3f。samples/floor-campus.jpg → a-plan-floor-campus） */
+export const planAssetId = (src) => 'a-plan-' + src.split('/').pop().replace(/\.[A-Za-z0-9]+$/, '');
+
 /** 見本の写真の assetId（samples/sample.json と同じ：pano-087.jpg → a-p087） */
 export const sampleAssetId = (src) => 'a-' + src.split('/').pop().replace(/^pano-/, 'p').replace(/\.jpg$/i, '');

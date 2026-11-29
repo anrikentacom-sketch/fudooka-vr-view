@@ -21,7 +21,7 @@
 <main id="screen-start" class="screen">
   <div class="st-start">
     <h1>ストリートビューをつくる</h1>
-    <p class="lead">360度写真を歩く順に並べて、矢印でつなごう。</p>
+    <p class="lead">360度写真を歩く順に並べて、矢印でつなごう。<br><small>学校の平面図（地図）に写真の場所を置くと、歩くときに「いまどこか」が小さい地図に出ます（置かなくても作れます）。</small></p>
     <ol class="st-steps-intro" aria-label="4つのステップ">
       <li><b>①</b> 写真をならべる</li>
       <li><b>②</b> 矢印をおく</li>
@@ -61,6 +61,10 @@
       <button class="btn st-tab" type="button" data-step="3" aria-label="ステップ3 歩いてみる"><span class="st-tab-no">③</span>歩く<span class="st-ok" aria-hidden="true" hidden> ✓</span></button>
       <button class="btn st-tab" type="button" data-step="4" aria-label="ステップ4 保存する"><span class="st-tab-no">④</span>保存<span class="st-ok" aria-hidden="true" hidden> ✓</span></button>
     </nav>
+    <span class="st-hist" role="group" aria-label="やり直し">
+      <button id="st-undo" class="btn" type="button" disabled>1つもどす</button>
+      <button id="st-redo" class="btn" type="button" disabled>やり直す</button>
+    </span>
     <span id="st-save" class="st-save" role="status"></span>
   </header>
   <p id="st-todo" class="st-todo"><b id="st-todo-label">やること：</b><span id="st-todo-text"></span></p>
@@ -78,8 +82,55 @@
         <button id="s1-add-file" class="btn big" type="button">この iPad の写真・ファイルから足す</button>
         <button id="s1-practice" class="btn big" type="button"></button>
       </div>
+      <!-- 一覧でならべる／地図に置く の切りかえ（地図は無くても作れる） -->
+      <div id="s1-mode" class="st-mode" hidden>
+        <span class="st-mode-btns" role="group" aria-label="①の見せ方">
+          <button id="s1-mode-list" class="btn" type="button" aria-pressed="true">一覧でならべる</button>
+          <button id="s1-mode-plan" class="btn" type="button" aria-pressed="false">地図に置く</button>
+        </span>
+        <span id="plan-bar" class="st-plan-bar" hidden>
+          <span id="plan-name" class="st-plan-name"></span>
+          <button id="plan-pick" class="btn" type="button">平面図を選ぶ</button>
+          <button id="plan-linemode" class="btn" type="button" aria-pressed="false">線：番号の順</button>
+        </span>
+      </div>
       <div id="s1-scroll" class="st-scroll" hidden>
         <ol id="photo-list" class="photo-list"></ol>
+      </div>
+      <!-- 地図に置く画面 -->
+      <div id="s1-plan" class="st-plan" hidden>
+        <div id="plan-empty" class="st-empty" hidden>
+          <p><b>平面図（地図）がまだありません。</b></p>
+          <p class="hint">地図に写真の場所を置くと、歩くときに「いまどこにいるか」が小さい地図に出ます。地図は無くても、ストリートビューは作れます。</p>
+          <button id="plan-empty-pick" class="btn primary big" type="button">平面図を選ぶ</button>
+          <button id="plan-empty-back" class="btn big" type="button">一覧でならべる にもどる</button>
+        </div>
+        <div id="plan-body" class="st-plan-body">
+          <div class="st-plan-main">
+            <div id="plan-wrap" class="st-plan-wrap">
+              <div id="plan-stage" class="map-stage plan-stage"></div>
+              <p id="plan-broken" class="st-plan-broken" role="alert" hidden>平面図が読めません。「平面図を選びなおす」で選んでね。</p>
+              <div id="plan-coach" class="st-coach" hidden aria-hidden="true">
+                <svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="22" cy="18" r="8" stroke-dasharray="3 5"/>
+                  <circle cx="22" cy="18" r="14" stroke-dasharray="2 7"/>
+                  <path d="M22 16v22l-6-5c-2-2-5 0-3 3l9 12c2 3 4 4 8 4h8c5 0 8-3 8-8V34c0-2-3-2-3 0v-3c0-2-3-2-3 0v-2c0-2-3-2-3 0v-3c0-2-3-2-3 0V16c0-3-6-3-6 0z" fill="rgba(0,0,0,.35)"/>
+                </svg>
+                <span>写真を撮った場所をタップ</span>
+              </div>
+            </div>
+            <p class="hint st-plan-tip">2本指で大きくできます。丸をなぞると動かせます。</p>
+          </div>
+          <ol id="plan-list" class="st-plan-list" aria-label="写真の一覧。押すとその写真を選びます"></ol>
+        </div>
+        <div id="plan-act" class="st-plan-act">
+          <span id="plan-progress" class="st-plan-progress" role="status"></span>
+          <span class="st-plan-btns">
+            <button id="plan-preview" class="btn" type="button">大きく見る</button>
+            <button id="plan-move" class="btn" type="button" aria-pressed="false">この場所を動かす</button>
+            <button id="plan-unplace" class="btn danger" type="button">地図からはずす</button>
+          </span>
+        </div>
       </div>
       <div class="st-bar st-bar1">
         <div class="photo-add"><button id="s1-more" class="btn" type="button">写真をふやす</button></div>
@@ -108,8 +159,22 @@
             </svg>
             <span>進みたい方向をタップ</span>
           </div>
+          <div id="st-frame" class="st-frame" hidden aria-hidden="true"><span>＋</span></div>
           <p id="st-loading" class="pano-loading" role="status" hidden>写真を読みこんでいます…</p>
           <p id="st-msg" class="st-msg" role="status" hidden></p>
+          <!-- ③のミニマップ（平面図があるとき）。いまの写真＝だいだいの大きい丸・扇＝いま見ている向き。丸をタップするとその写真へ -->
+          <div id="minimap" class="minimap" hidden>
+            <div id="mm-stage" class="map-stage mm-stage"></div>
+            <p id="mm-note" class="mm-note" hidden>この写真は地図に置いていません</p>
+            <div class="mm-btns">
+              <button id="mm-size" class="btn" type="button" aria-pressed="false">地図を大きく</button>
+              <button id="mm-hide" class="btn" type="button" aria-label="地図をかくす" title="地図をかくす">×</button>
+            </div>
+          </div>
+          <div id="st-end" class="st-end" role="status" hidden>
+            <span>ここが最後の写真です。</span>
+            <button id="st-end-start" class="btn" type="button">スタートにもどる</button>
+          </div>
         </div>
         <div id="s2-arrows-row" class="st-arrows-row">
           <span class="st-arrows-lbl">この写真の矢印：</span>
@@ -127,6 +192,16 @@
           <div id="s2-selected" hidden>
             <p id="s2-sel-text" class="st-sel-text"></p>
             <div id="s2-dest" class="st-strip" role="group" aria-label="行き先の写真。押すと行き先が変わります"></div>
+            <div id="s2-arrive" class="st-ctl-row st-arrive" role="group" aria-label="着いたときの向き">
+              <span class="st-arrows-lbl">着いたときの向き：</span>
+              <button id="arr-keep" class="btn" type="button" aria-pressed="false">そのまま</button>
+              <button id="arr-forward" class="btn" type="button" aria-pressed="false">進む向き（おすすめ）</button>
+              <button id="arr-pick" class="btn" type="button" aria-pressed="false">向きをえらぶ…</button>
+            </div>
+            <p id="s2-recheck" class="st-recheck" hidden>
+              <span>写真を差しかえました。この矢印の向きを確かめてね。</span>
+              <button id="arr-checked" class="btn" type="button">確かめた</button>
+            </p>
             <div class="st-ctl-row">
               <button id="s2-del" class="btn danger" type="button">この矢印を消す</button>
               <button id="s2-rename" class="btn" type="button">名前を変える</button>
@@ -139,8 +214,23 @@
             <span id="s2-opts" class="st-opts">
               <label class="st-check"><input id="chk-back" type="checkbox"> 帰りの矢印も置く</label>
               <button id="s2-center" class="btn" type="button">画面のまんなかに置く</button>
+              <span class="st-size" role="group" aria-label="矢印の大きさ">
+                <span class="st-arrows-lbl">矢印の大きさ：</span>
+                <button class="btn" type="button" data-size="small" aria-pressed="false">小</button>
+                <button class="btn" type="button" data-size="medium" aria-pressed="true">中</button>
+                <button class="btn" type="button" data-size="large" aria-pressed="false">大</button>
+              </span>
             </span>
             <button id="s2-main" class="btn primary big st-main" type="button"></button>
+          </div>
+        </div>
+
+        <!-- ②で「向きをえらぶ…」を押したとき：行き先の写真を見ながら、着いたときの向きを決める -->
+        <div id="s2-pickbar" class="st-bottom st-pickbar" hidden>
+          <p class="st-pick-lead">指でなぞって向きを変えよう。矢印は、いまは出ません。白い枠の中が、着いたときに見える所です。</p>
+          <div class="st-ctl-row">
+            <button id="arr-cancel" class="btn" type="button">やめる（もとの写真にもどる）</button>
+            <button id="arr-ok" class="btn primary big st-main" type="button">この向きにする</button>
           </div>
         </div>
 
@@ -151,7 +241,9 @@
             <button id="s3-start" class="btn" type="button">スタートにもどる</button>
             <button id="s3-fix" class="btn" type="button">この写真の矢印を直す</button>
             <button id="s3-copy" class="btn" type="button" hidden>この見本をコピーして直す</button>
-            <button id="s3-setview" class="btn" type="button" hidden>いまの向きをスタートの向きにする</button>
+            <button id="s3-setview" class="btn" type="button" hidden>いまの向きを、この写真の最初の向きにする</button>
+            <button id="s3-auto" class="btn" type="button" aria-pressed="false">自動で歩く</button>
+            <button id="mm-show" class="btn" type="button" hidden>地図を出す</button>
           </div>
           <div class="st-ctl-row">
             <button id="s3-prev" class="btn" type="button">◀ まえの写真</button>
@@ -176,10 +268,19 @@
             <b>この ストリートビュー</b>
             <span id="s4-sum1"></span>
             <span id="s4-sum2"></span>
+            <span id="s4-sum4"></span>
+            <span id="s4-sum3" class="st-warn" hidden></span>
           </div>
           <p class="hint">この iPad の中には、自動で保存されています。ほかの iPad や先生に渡すときは、ファイルにも残してね。</p>
           <p id="s4-warn" class="st-warn" role="status" hidden>ファイルに残していない変更があります</p>
           <button id="s4-main" class="btn primary big st-main" type="button">ファイルにも残す（JSON）</button>
+          <!-- 点検：保存のボタンを下へ押しやらないよう、保存のボタンの下に置く -->
+          <div id="s4-inspect" class="st-inspect" aria-label="点検する">
+            <b>点検する（保存の前に見ておくと安心）</b>
+            <p id="s4-inspect-ok" class="hint" hidden>気になる所は見つかりませんでした。</p>
+            <ul id="s4-inspect-list" class="st-inspect-list"></ul>
+            <button id="s4-all-forward" class="btn" type="button" hidden></button>
+          </div>
           <p id="s4-sample-note" class="hint"><small>見本づくり用：「ファイルにも残す」で出たファイル（JSON）を先生（安里さん）に渡すと、見本に使えます。</small></p>
         </div>
       </div>
@@ -216,6 +317,57 @@
   </div>
 </dialog>
 
+<!-- ①で写真を大きく見る窓（360度。③と同じ見え方・同じ指の操作） -->
+<dialog id="dlg-preview" class="dlg-full" aria-labelledby="pv-title">
+  <div class="pv-bar">
+    <span id="pv-title" class="pv-title"></span>
+    <button id="pv-close" class="btn" type="button">閉じる</button>
+  </div>
+  <div class="pv-stage">
+    <div id="pv-host"></div>
+    <button id="pv-prev" class="btn pv-nav pv-prev" type="button">‹ まえの写真</button>
+    <button id="pv-next" class="btn pv-nav pv-next" type="button">つぎの写真 ›</button>
+    <p id="pv-hint" class="pv-hint" role="status">指でなぞると見回せます。2本指で大きくできます。</p>
+    <p id="pv-error" class="pv-error" role="alert" hidden>写真を読みこめませんでした。『閉じる』を押して、①でこの写真をはずしてね。</p>
+    <!-- 向きを合わせる（北合わせ）：写真のまんなかに見えている方向を、地図の上の扇でも合わせる -->
+    <div id="pv-map" class="pv-map" hidden>
+      <p class="pv-map-lead">写真のまんなかに見えている方向を、地図の上でも合わせよう。地図を指でなぞると、扇がそちらを向きます。</p>
+      <div id="pv-map-stage" class="map-stage pv-map-stage"></div>
+      <div class="pv-map-btns">
+        <button id="pv-north-ok" class="btn" type="button">この向きで合わせる</button>
+        <button id="pv-north-clear" class="btn" type="button">合わせた向きを消す</button>
+        <button id="pv-north-cancel" class="btn" type="button">やめる</button>
+      </div>
+    </div>
+  </div>
+  <div class="pv-foot">
+    <p id="pv-note" class="pv-note" role="status" hidden><span id="pv-note-text"></span><button id="pv-note-undo" class="btn" type="button">取り消す</button></p>
+    <div class="pv-btns">
+      <button id="pv-rename" class="btn" type="button">名前をつける ✎</button>
+      <button id="pv-setview" class="btn" type="button">いまの向きを、この写真の最初の向きにする</button>
+      <button id="pv-north" class="btn" type="button" hidden>向きを合わせる（地図）</button>
+      <label class="st-check"><input id="pv-person" type="checkbox"> 人が写っている</label>
+    </div>
+  </div>
+</dialog>
+
+<!-- 平面図を選ぶ窓（見本の図のカードを押すと、すぐ決まる） -->
+<dialog id="dlg-plan" aria-labelledby="pl-title">
+  <div class="ph-head">
+    <h3 id="pl-title">平面図を選ぶ</h3>
+    <button id="pl-cancel" class="btn" type="button">選ぶのをやめる</button>
+  </div>
+  <div class="pl-body">
+    <h4 class="pl-h">見本の図</h4>
+    <div id="pl-samples" class="pl-grid"></div>
+    <h4 class="pl-h">この iPad の画像</h4>
+    <button id="pl-choose" class="btn big" type="button">画像を選ぶ（写真・スクリーンショット）</button>
+    <p class="hint">紙の図は、真上からまっすぐ撮ってね。PDF は、画面に出してスクリーンショットを撮り、その画像を選んでね。</p>
+    <p id="pl-progress" class="pl-progress" role="status" aria-live="polite"></p>
+    <button id="pl-remove" class="btn" type="button">平面図を使わない（はずす）</button>
+  </div>
+</dialog>
+
 <!-- 文字を入れる（写真の名前・矢印の名前） -->
 <dialog id="dlg-text">
   <form id="text-form" method="dialog">
@@ -244,6 +396,7 @@
 
 <input id="file-photos" type="file" accept="image/*" multiple hidden>
 <input id="file-json" type="file" accept=".json,application/json" hidden>
+<input id="file-plan" type="file" accept="image/*" hidden>
 
 <script type="module" src="streetview.js"></script>
 </body>

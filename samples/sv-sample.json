@@ -7,14 +7,14 @@
   "updatedAt": "2026-11-29T20:00:00+09:00",
   "tour": {
     "photos": [
-      { "assetId": "a-p087", "name": "" },
-      { "assetId": "a-p088", "name": "" },
-      { "assetId": "a-p089", "name": "" },
-      { "assetId": "a-p091", "name": "" },
-      { "assetId": "a-p092", "name": "" },
-      { "assetId": "a-p093", "name": "" },
-      { "assetId": "a-p094", "name": "" },
-      { "assetId": "a-p095", "name": "" }
+      { "assetId": "a-p087", "name": "", "pos": { "x": 0.12, "y": 0.538 } },
+      { "assetId": "a-p088", "name": "", "pos": { "x": 0.16, "y": 0.538 } },
+      { "assetId": "a-p089", "name": "", "pos": { "x": 0.2, "y": 0.538 } },
+      { "assetId": "a-p091", "name": "", "pos": { "x": 0.24, "y": 0.538 } },
+      { "assetId": "a-p092", "name": "", "pos": { "x": 0.28, "y": 0.538 } },
+      { "assetId": "a-p093", "name": "", "pos": { "x": 0.32, "y": 0.538 } },
+      { "assetId": "a-p094", "name": "", "pos": { "x": 0.36, "y": 0.538 } },
+      { "assetId": "a-p095", "name": "", "pos": { "x": 0.4, "y": 0.538 } }
     ],
     "links": [
       { "from": "a-p087", "to": "a-p088", "yaw": 0, "pitch": -5, "label": "つぎ", "labelAuto": true },
@@ -32,7 +32,8 @@
       { "from": "a-p094", "to": "a-p095", "yaw": 0, "pitch": -5, "label": "つぎ", "labelAuto": true },
       { "from": "a-p095", "to": "a-p094", "yaw": 180, "pitch": -5, "label": "まえ", "labelAuto": true }
     ],
-    "initialView": { "yaw": 0, "pitch": 0, "fov": 75 }
+    "initialView": { "yaw": 0, "pitch": 0, "fov": 75 },
+    "plan": { "assetId": "a-plan-kyoka-3f", "name": "教科研究棟3階" }
   },
   "assets": {
     "a-p087": { "kind": "image", "mime": "image/jpeg", "name": "pano-087.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-087.jpg" },
@@ -42,6 +43,7 @@
     "a-p092": { "kind": "image", "mime": "image/jpeg", "name": "pano-092.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-092.jpg" },
     "a-p093": { "kind": "image", "mime": "image/jpeg", "name": "pano-093.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-093.jpg" },
     "a-p094": { "kind": "image", "mime": "image/jpeg", "name": "pano-094.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-094.jpg" },
-    "a-p095": { "kind": "image", "mime": "image/jpeg", "name": "pano-095.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-095.jpg" }
+    "a-p095": { "kind": "image", "mime": "image/jpeg", "name": "pano-095.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-095.jpg" },
+    "a-plan-kyoka-3f": { "kind": "image", "mime": "image/png", "name": "kyoka-3f.png", "width": 3200, "height": 1040, "src": "samples/plans/kyoka-3f.png" }
   }
 }
