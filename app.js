@@ -314,7 +314,7 @@ async function openPano({ url, urls, title, note, view, onSetView }) {
   const list = (urls && urls.length) ? urls : [url];
   const ov = $('#overlay-pano');
   ov.hidden = false;
-  ov.classList.remove('goggle', 'ui-hidden', 'has-series');
+  ov.classList.remove('goggle', 'ui-hidden', 'has-series', 'immersive');
   updateSeriesUi(0, list.length);
   $('#pano-loading').hidden = true;
   setGyroButton(false); setGoggleButton(false);
@@ -344,7 +344,8 @@ function closePano() {
   if (viewer) viewer.close();
   const ov = $('#overlay-pano');
   ov.hidden = true;
-  ov.classList.remove('goggle', 'ui-hidden', 'has-series');
+  ov.classList.remove('goggle', 'ui-hidden', 'has-series', 'immersive');
+  leaveImmersive();
   $('#pano-loading').hidden = true;
   if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
   else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
@@ -358,7 +359,49 @@ function requestFs(elm) {
   } catch (_) { /* iPhone の Safari では使えない */ }
 }
 
+
+// ---- 没入表示：傾きで見るとき、画面の中の部品をぜんぶ消して、右上の × だけにする ----
+let hintTimer = null;
+function exitFullscreenSafe() {
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+}
+function showHint(text, ms = 4500) {
+  const h = $('#pano-hint');
+  clearTimeout(hintTimer);
+  h.textContent = text; h.classList.remove('fade'); h.hidden = false;
+  hintTimer = setTimeout(() => { h.classList.add('fade'); setTimeout(() => { h.hidden = true; }, 700); }, ms);
+}
+function enterImmersive() {
+  const ov = $('#overlay-pano');
+  ov.classList.add('immersive');
+  const n = viewer && viewer.urls ? viewer.urls.length : 1;
+  showHint(n >= 2 ? '画面の右をタップで「つぎの写真」、左で「まえの写真」。右上の × で終わります。' : '端末を動かして見回そう。右上の × で終わります。');
+}
+function leaveImmersive() {
+  $('#overlay-pano').classList.remove('immersive');
+  clearTimeout(hintTimer);
+  const h = $('#pano-hint'); h.hidden = true; h.classList.remove('fade');
+}
+// 没入表示のとき、画面の右がわ・左がわをタップ（なぞらずに軽く触れる）すると、写真を進める・もどす
+function bindImmersiveTaps() {
+  const host = $('#pano-host');
+  let down = null;
+  host.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  host.addEventListener('pointerup', (e) => {
+    const d = down; down = null;
+    const ov = $('#overlay-pano');
+    if (!d || !ov.classList.contains('immersive') || !viewer) return;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10 || performance.now() - d.t > 450) return;
+    const r = e.clientX / window.innerWidth;
+    const step = r > 0.7 ? 1 : (r < 0.3 ? -1 : 0);
+    if (step) viewer.go(step).catch(() => showHint('写真を読みこめませんでした。もう一度、軽くタップしてみてね。', 3500));
+  });
+  $('#pano-x').onclick = closePano;
+}
+
 function bindPanoButtons() {
+  bindImmersiveTaps();
   $('#pano-close').onclick = closePano;
   $('#pano-goggle').hidden = !GOGGLE_ON;
 
@@ -373,11 +416,14 @@ function bindPanoButtons() {
     if (!viewer) return;
     // 注意：iOS の許可ダイアログは、ボタンを押した直後に呼ばないと出ない（先に await を置かない）
     const turningOn = !viewer.gyro;
+    // ボタンを押した直後に全画面を頼む（iPad の Safari は、押した直後でないと許可されない）
+    if (turningOn) requestFs($('#overlay-pano'));
     const p = viewer.setGyro(turningOn);
     p.then((r) => {
       setGyroButton(r === 'on');
+      if (r === 'on') { enterImmersive(); return; }
+      exitFullscreenSafe();
       setPanoMsg(gyroResultMessage(r), 7000);
-      if (r === 'on') setPanoMsg('端末を動かして見回してみよう。', 3000);
     });
   };
 
