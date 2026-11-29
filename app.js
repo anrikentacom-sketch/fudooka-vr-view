@@ -43,7 +43,6 @@ let movingId = null;   // 「場所を動かす」を押したスポット。次
 let placing = false;
 let current = 'start';       // 'start' | 'edit' | 'view'
 let viewFrom = 'start';
-let localDoc = null;
 
 // ============================================================
 // データ（JSON version 1）
@@ -111,72 +110,171 @@ function pruneAssets(d) {
 }
 
 // ============================================================
-// 自動保存（IndexedDB）
+// 自動保存（IndexedDB）：変更のたびに、この iPad の中へ自動で保存する
 // ============================================================
+const AUTOSAVE = false;                 // 体験用ページは make_view.py が false にする（つくる機能が無いため）
+const SAVE_WAIT = 300;                 // 変更してから保存するまでの待ち（ミリ秒）
+const BIG_BYTES = 200 * 1024 * 1024;   // 取り込んだ写真の合計がこれを超えたら、小さく注意を出す
+
+let dbPromise = null;
 function idb() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open('tsunagu-map360', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
+  if (!dbPromise) {
+    dbPromise = new Promise((res, rej) => {
+      const r = indexedDB.open('tsunagu-map360', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); dbPromise = null; }; res(r.result); };
+      r.onerror = () => rej(r.error);
+      r.onblocked = () => rej(new Error('blocked'));
+    }).catch((e) => { dbPromise = null; throw e; });
+  }
+  return dbPromise;
 }
 async function idbGet(key) {
   const db = await idb();
   return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
 }
-async function idbSet(key, val) {
+/** 複数の値を1つの取引でいっしょに書く（途中まで書けた、を防ぐ） */
+async function idbPutAll(pairs) {
   const db = await idb();
-  return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(val, key); t.oncomplete = () => res(); t.onerror = () => rej(t.error); });
+  return new Promise((res, rej) => {
+    const t = db.transaction('kv', 'readwrite');
+    for (const [k, v] of pairs) t.objectStore('kv').put(v, k);
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new Error('abort'));
+  });
 }
 
-let saveTimer = null;
 const clock = () => new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-function scheduleSave() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveNow, 700);
-  $('#save-status').textContent = '変更しました（もうすぐ自動保存）';
+const stamp = (iso) => {
+  const d = new Date(iso);
+  return isNaN(d) ? '' : `${d.getMonth() + 1}月${d.getDate()}日 ${d.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}`;
+};
+const hasContent = (d) => !!(d.title || (d.floors || []).some((f) => f.imageAssetId || (f.spots && f.spots.length)));
+const metaOf = (d) => ({ title: d.title || '', at: d.updatedAt || '', content: hasContent(d) });
+/** 取り込んだ写真（data）の文字数の合計。だいたいのバイト数として使う */
+function importedBytes(d) {
+  let n = 0;
+  for (const a of Object.values(d.assets || {})) if (a && typeof a.data === 'string') n += a.data.length;
+  return n;
 }
-async function saveNow() {
-  clearTimeout(saveTimer); saveTimer = null;
-  if (!doc) return;
-  try {
-    pruneAssets(doc);
-    doc.updatedAt = nowIso();
-    await idbSet('current', JSON.parse(JSON.stringify(doc)));
-    $('#save-status').textContent = `自動保存しました ${clock()}（この端末の中だけ。続きはファイルにも残してね）`;
-  } catch (e) {
-    $('#save-status').textContent = '自動保存できませんでした。「データを保存する」でファイルに残してね。';
+
+// 画面の下の帯の表示
+let saveState = { kind: 'idle', at: '', big: 0 };
+function renderSaveStatus() {
+  const box = $('#save-status');
+  if (!box) return;
+  box.classList.toggle('error', saveState.kind === 'error');
+  const text = {
+    idle: '変更すると、自動で保存されます（この iPad の中）',
+    pending: '変更しました。保存しています…',
+    ok: `保存しました ${saveState.at}（この iPad の中）`,
+    error: '保存できませんでした。「ファイルにも残す」でファイルに残してください',
+  }[saveState.kind];
+  box.replaceChildren(text);
+  if (saveState.kind === 'ok' && saveState.big > BIG_BYTES) {
+    box.append(el('small', { class: 'save-warn' },
+      `　写真が多くて重くなっています（約 ${Math.round(saveState.big / 1048576)} MB）。「ファイルにも残す」で保存して、使わない写真は減らしてね。`));
   }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) saveNow(); });
+function setSaveState(kind, extra = {}) { saveState = { ...saveState, kind, ...extra }; renderSaveStatus(); }
+
+let saveTimer = null;
+let saveChain = Promise.resolve(true);
+function scheduleSave() {
+  if (!AUTOSAVE || !doc) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, SAVE_WAIT);
+  setSaveState('pending');
+}
+/** 待っている保存を、いますぐ実行する。保存できたら true */
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!AUTOSAVE || !doc) return Promise.resolve(true);
+  saveChain = saveChain.then(doSave, doSave);   // 順番に1つずつ
+  return saveChain;
+}
+async function doSave() {
+  const d = doc;
+  if (!d) return true;
+  try {
+    pruneAssets(d);
+    d.updatedAt = nowIso();
+    const big = importedBytes(d);
+    await idbPutAll([['current', d], ['meta', metaOf(d)]]);   // 取り込んだ写真も入れて、まるごと保存
+    setSaveState('ok', { at: clock(), big });
+    return true;
+  } catch (e) {
+    setSaveState('error');
+    return false;
+  }
+}
+// ページを閉じる・隠すときは、待っている保存をすぐ実行する
+const flushSave = () => { if (saveTimer) saveNow(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+window.addEventListener('pagehide', flushSave);
+
+/** 自動保存の「だいたいの中身」（題名・時刻・中身があるか）。無ければ null。写真ごと読まないよう meta を使う */
+async function getLocalMeta() {
+  if (!AUTOSAVE) return null;
+  try {
+    let m = await idbGet('meta');
+    if (!m) { const d = await idbGet('current'); if (d && d.format === FORMAT) m = metaOf(d); }
+    return m || null;
+  } catch (_) { return null; }   // IndexedDB が使えないときは「無い」として扱う
+}
+
+/**
+ * 自動保存のデータが消えてしまう操作の前に確かめる。続けてよければ true。
+ * 中身のある自動保存があるときだけ聞く。「ファイルに残してから」を選ぶと、先にファイルを出す。
+ */
+async function okToReplaceAutosave(verb) {
+  const m = await getLocalMeta();
+  if (!m || !m.content) return true;
+  const when = stamp(m.at);
+  const pick = await askChoice('いまの自動保存のデータは消えます',
+    `この iPad には、「${m.title || '無題'}」${when ? `（${when}に保存）` : ''}が自動で保存されています。${verb}と、そのデータは消えてしまいます。`,
+    [
+      { label: `いまのデータをファイルに残してから、${verb}`, value: 'export' },
+      { label: `いまのデータを消して、${verb}`, value: 'replace' },
+      { label: 'やめる（いまのデータはそのまま）', value: null },
+    ]);
+  if (!pick) return false;
+  if (pick === 'export') {
+    try {
+      const d = await idbGet('current');
+      if (!d) return true;
+      downloadDoc(d);
+    } catch (_) {
+      guide('ファイルに残せませんでした', 'いまのデータは消さずに残しています。もう一度ためしてね。');
+      return false;
+    }
+  }
+  return true;
+}
 
 // ============================================================
 // 書き出し・読み込み
 // ============================================================
 function safeName(s) { return (s || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40); }
 
-async function saveFlow() {
-  const mode = await askChoice('データを保存する',
-    'どちらの形で保存しますか？',
-    [
-      { label: 'まるごと保存（写真も入る。1つのファイルで完結）', value: 'full' },
-      { label: '配置だけ保存（写真は入らない。軽い）', value: 'layout' },
-      { label: '保存をやめる', value: null },
-    ]);
-  if (!mode) return;
-  pruneAssets(doc);
-  const copy = JSON.parse(JSON.stringify(doc));
-  copy.updatedAt = nowIso();
-  if (mode === 'layout') for (const a of Object.values(copy.assets)) delete a.data; // サンプルの src は残る
-  const blob = new Blob([JSON.stringify(copy, null, 1)], { type: 'application/json' });
-  const d = new Date();
-  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  const name = `学校案内_${safeName(doc.author || doc.title) || '無題'}_${ymd}.json`;
+/** JSON ファイルをダウンロードする（常に「まるごと」。取り込んだ写真も入る。見本の写真は src の参照のまま） */
+function downloadDoc(d) {
+  const out = { ...d, updatedAt: nowIso() };
+  const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
+  const t = new Date();
+  const ymd = `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`;
+  const name = `学校案内_${safeName(d.author || d.title) || '無題'}_${ymd}.json`;
   const a = el('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   toast(`保存しました。「ファイル」アプリの「ダウンロード」に「${name}」が入っています。`, 7000);
+}
+
+function saveFlow() {
+  if (!doc) return;
+  pruneAssets(doc);
+  downloadDoc(doc);
 }
 
 async function openJsonFile(file) {
@@ -184,8 +282,10 @@ async function openJsonFile(file) {
   try {
     const d = await acceptDoc(JSON.parse(await file.text()));
     if (!d) return;
+    if (!(await okToReplaceAutosave('このファイルを開く'))) return;   // 開くと自動保存がこの内容に置きかわる
     doc = d; selectedId = null; placing = false;
     startEdit();
+    scheduleSave();
   } catch (e) {
     msg.textContent = e instanceof SyntaxError ? 'ファイルの中身が読みとれませんでした。保存したファイルを選んでね。' : e.message;
   }
@@ -310,7 +410,7 @@ function updateSeriesUi(i, n) {
   $('#pano-next').disabled = i >= n - 1;
 }
 
-async function openPano({ url, urls, title, note, view, onSetView }) {
+async function openPano({ url, urls, ids, links, title, note, view, onSetView }) {
   const list = (urls && urls.length) ? urls : [url];
   const ov = $('#overlay-pano');
   ov.hidden = false;
@@ -329,8 +429,10 @@ async function openPano({ url, urls, title, note, view, onSetView }) {
   try {
     const v = await getViewer();
     await v.open(list, view, {
+      ids: ids || [], links: links || [],   // 写真の中の矢印（pano.links）。タップで to の写真へ進む
       onIndex: updateSeriesUi,
       onLoading: (on) => { $('#pano-loading').hidden = !on; },
+      onError: () => setPanoMsg('写真を読みこめませんでした。もう一度、矢印をタップしてみてね。', 4000),
     });
   } catch (e) {
     closePano();
@@ -376,7 +478,8 @@ function enterImmersive() {
   const ov = $('#overlay-pano');
   ov.classList.add('immersive');
   const n = viewer && viewer.urls ? viewer.urls.length : 1;
-  showHint(n >= 2 ? '画面の右をタップで「つぎの写真」、左で「まえの写真」。右上の × で終わります。' : '端末を動かして見回そう。右上の × で終わります。');
+  const hasArrow = !!(viewer && viewer.arrows && viewer.arrows.length);
+  showHint(n >= 2 ? `${hasArrow ? '写真の中の矢印をタップでも進めます。' : ''}画面の右をタップで「つぎの写真」、左で「まえの写真」。右上の × で終わります。` : '端末を動かして見回そう。右上の × で終わります。');
 }
 function leaveImmersive() {
   $('#overlay-pano').classList.remove('immersive');
@@ -391,6 +494,7 @@ function bindImmersiveTaps() {
   host.addEventListener('pointerup', (e) => {
     const d = down; down = null;
     const ov = $('#overlay-pano');
+    if (e.svArrow) return;   // 矢印をタップしたときは、矢印のほうを優先（右・左タップの移動はしない）
     if (!d || !ov.classList.contains('immersive') || !viewer) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10 || performance.now() - d.t > 450) return;
     const r = e.clientX / window.innerWidth;
@@ -448,6 +552,216 @@ function bindPanoButtons() {
   };
 }
 
+// ============================================================
+// ストリートビューをつくる（全画面）：写真の中に矢印（pano.links）を置く
+// ============================================================
+let svViewer = null;
+let sv = null;   // 作っている最中の状態 { ids, work, selected, hadLinks, onDone }
+
+async function getSvViewer() {
+  if (svViewer) return svViewer;
+  const { PanoViewer } = await import('./viewer.js');
+  svViewer = new PanoViewer($('#sv-host'), { onTap: () => svSelect(null) });   // 矢印のないところをタップ＝選ぶのをやめる
+  return svViewer;
+}
+
+const wrapYaw = (y) => { let r = ((y % 360) + 360) % 360; if (r > 180) r -= 360; return Math.round(r * 10) / 10; };
+const isLinkOf = (l, id) => l && typeof l === 'object' && l.from === id;
+
+function svMsg(text, ms) {
+  const m = $('#sv-msg');
+  m.textContent = text; m.hidden = !text;
+  if (text && ms) setTimeout(() => { if (m.textContent === text) m.hidden = true; }, ms);
+}
+/** 初めの名前：すぐ次・すぐ前ならそう呼ぶ。遠い写真は「5枚目へ」 */
+function svDefaultLabel(from, to) {
+  if (to === from + 1) return 'つぎ';
+  if (to === from - 1) return 'まえ';
+  return `${to + 1}枚目へ`;
+}
+
+function updateSvUi() {
+  if (!sv || !svViewer) return;
+  const n = sv.ids.length, i = svViewer.shownIndex >= 0 ? svViewer.shownIndex : svViewer.index;
+  const here = sv.ids[i];
+  const cnt = sv.work.filter((l) => isLinkOf(l, here)).length;
+  $('#sv-count').textContent = `${i + 1} / ${n}`;
+  $('#sv-prev').disabled = i <= 0;
+  $('#sv-next').disabled = i >= n - 1;
+  $('#sv-place').textContent = '矢印をここに置く';
+  const sel = sv.selected;
+  $('#sv-sel').hidden = !sel;
+  if (sel) {
+    const t = sv.ids.indexOf(sel.to);
+    $('#sv-sel-text').textContent = `選んだ矢印：「${sel.label || '名前なし'}」（${t + 1}枚目の写真へ進む）`;
+  }
+  $('#sv-name').textContent = `ストリートビューをつくる　この写真の矢印：${cnt}こ`;
+}
+
+function svSelect(link) {
+  if (!sv) return;
+  sv.selected = link || null;
+  svViewer.setSelected(sv.selected);
+  updateSvUi();
+}
+
+/** 行き先の写真を選ぶ小さな一覧。選んだ写真の番号（0始まり）か、やめたら null。初期値は「つぎの写真」 */
+function svChooseDest(cur) {
+  return new Promise((resolve) => {
+    const dlg = $('#dlg-dest');
+    const n = sv.ids.length;
+    const def = cur + 1 < n ? cur + 1 : cur - 1;
+    $('#dest-note').textContent = `いま見ている写真は ${cur + 1} 枚目です。${def === cur + 1 ? '色のついた「つぎの写真」が、最初に選ばれている行き先です。' : '最後の写真なので、「まえの写真」が最初の行き先です。'}`;
+    const list = $('#dest-list');
+    list.replaceChildren();
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; dlg.close(); resolve(v); };
+    let defBtn = null;
+    sv.ids.forEach((id, j) => {
+      if (j === cur) return;
+      const b = el('button', { class: 'btn pick-item' + (j === def ? ' default' : ''), type: 'button', onclick: () => finish(j) },
+        el('img', { src: assetUrl(id), alt: '' }),
+        el('span', { class: 'dest-no' }, `${j + 1}枚目${j === def ? (def > cur ? '（つぎの写真）' : '（まえの写真）') : (j === cur + 1 ? '（つぎの写真）' : (j === cur - 1 ? '（まえの写真）' : ''))}`));
+      if (j === def) defBtn = b;
+      list.append(b);
+    });
+    $('#dest-cancel').onclick = () => finish(null);
+    dlg.oncancel = () => finish(null);
+    dlg.showModal();
+    if (defBtn) defBtn.focus();
+  });
+}
+
+/** 矢印を work に入れる。同じ from→to が既にあれば、重ねずに向きだけ置きかえる（名前は残す） */
+function svPut(link) {
+  const k = sv.work.findIndex((l) => l && typeof l === 'object' && l.from === link.from && l.to === link.to);
+  if (k >= 0) {
+    const old = sv.work[k];
+    sv.work[k] = { ...old, ...link, label: (typeof old.label === 'string' && old.label) ? old.label : link.label };
+    return sv.work[k];
+  }
+  sv.work.push(link);
+  return link;
+}
+
+async function svPlace() {
+  if (!sv || !svViewer) return;
+  const i = svViewer.shownIndex;
+  if (i < 0) return;
+  const v = svViewer.getView();
+  const yaw = wrapYaw(v.yaw), pitch = Math.max(-85, Math.min(85, v.pitch));
+  const dest = await svChooseDest(i);
+  if (dest == null || !sv) return;
+  const from = sv.ids[i], to = sv.ids[dest];
+  const placed = svPut({ from, to, yaw, pitch, label: svDefaultLabel(i, dest) });
+  let msg = `矢印を置きました（${dest + 1}枚目の写真へ進む）。`;
+  if ($('#sv-back').checked) {
+    svPut({ from: to, to: from, yaw: wrapYaw(yaw + 180), pitch, label: svDefaultLabel(dest, i) });
+    msg += `${dest + 1}枚目の写真にも、帰りの矢印を置きました。`;
+  }
+  svViewer.setLinks(sv.work);
+  svSelect(placed);
+  svMsg(msg, 5000);
+}
+
+async function svDelete() {
+  if (!sv || !sv.selected) return;
+  const sel = sv.selected;
+  const ok = await askChoice('この矢印を消しますか？', `「${sel.label || '名前なし'}」の矢印を消します。帰りの矢印は消えません。`,
+    [{ label: '消す', value: true }, { label: '消さない', value: null }]);
+  if (!ok || !sv) return;
+  sv.work = sv.work.filter((l) => l !== sel);
+  svViewer.setLinks(sv.work);
+  svSelect(null);
+  svMsg('矢印を消しました。', 3000);
+}
+
+function askText(title, note, value, okLabel) {
+  return new Promise((resolve) => {
+    const dlg = $('#dlg-text'), input = $('#text-input');
+    $('#text-title').textContent = title;
+    $('#text-note').textContent = note;
+    $('#text-ok').textContent = okLabel;
+    input.value = value;
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; dlg.close(); resolve(v); };
+    $('#text-form').onsubmit = (e) => { e.preventDefault(); finish(input.value); };
+    $('#text-cancel').onclick = () => finish(null);
+    dlg.oncancel = () => finish(null);
+    dlg.showModal();
+    input.focus(); input.select();
+  });
+}
+
+async function svRename() {
+  if (!sv || !sv.selected) return;
+  const sel = sv.selected;
+  const name = await askText('矢印の名前を変える', '矢印の下に出る名前です（20文字まで）。', sel.label || '', 'この名前にする');
+  if (name == null || !sv) return;
+  sel.label = name.trim().slice(0, 20);
+  svViewer.setLinks(sv.work);
+  svViewer.setSelected(sel);
+  updateSvUi();
+}
+
+async function openStreetView({ title, ids, links, onDone }) {
+  const usable = (ids || []).filter((id) => assetUrl(id));
+  if (usable.length < 2) { guide('写真が2枚いるよ', 'ストリートビューは、写真が2枚以上あるスポットでつくれます。「写真を足す」で写真を足してね。'); return; }
+  sv = {
+    ids: usable, selected: null, onDone,
+    hadLinks: Array.isArray(links),
+    work: JSON.parse(JSON.stringify(Array.isArray(links) ? links : [])),   // 作業用のコピー。「できた」で doc に入れる
+  };
+  const ov = $('#overlay-sv');
+  ov.hidden = false;
+  $('#sv-back').checked = false;
+  $('#sv-sel').hidden = true;
+  $('#sv-loading').hidden = true;
+  $('#sv-count').textContent = '';
+  $('#sv-name').textContent = 'ストリートビューをつくる';
+  svMsg('見回して、進みたい方向を中央の＋に合わせて、「矢印をここに置く」を押してね。', 8000);
+  try {
+    const v = await getSvViewer();
+    await v.open(usable.map(assetUrl), { yaw: 0, pitch: 0, fov: 75 }, {
+      ids: usable, links: sv.work,
+      onArrow: (l) => svSelect(l),
+      onIndex: (i) => {
+        if (sv && sv.selected && sv.selected.from !== sv.ids[i]) svSelect(null);   // 別の写真へ動いたら選びなおし
+        updateSvUi();
+      },
+      onLoading: (on) => { $('#sv-loading').hidden = !on; if (!on) updateSvUi(); },
+      onError: () => svMsg('写真を読みこめませんでした。もう一度ボタンを押してみてね。', 4000),
+    });
+    updateSvUi();
+  } catch (e) {
+    closeStreetView(false);
+    guide('ストリートビューを開けませんでした', e.message || '写真を読みこめませんでした。');
+  }
+}
+
+/** 閉じる。save=true なら、作った矢印を onDone に渡して doc に入れる */
+function closeStreetView(save) {
+  const s = sv;
+  sv = null;
+  if (svViewer) svViewer.close();
+  $('#overlay-sv').hidden = true;
+  if (s && save && (s.work.length || s.hadLinks)) {
+    s.onDone(s.work);
+    toast(`矢印を保存しました（矢印 ${s.work.length}こ）。「できあがりを見る」や写真の連続表示で、矢印が出ます。`, 5000);
+  }
+}
+
+function bindStreetViewButtons() {
+  const step = (d) => { if (svViewer && sv) svViewer.go(d).catch(() => svMsg('写真を読みこめませんでした。もう一度ボタンを押してみてね。', 4000)); };
+  $('#sv-prev').onclick = () => step(-1);
+  $('#sv-next').onclick = () => step(1);
+  $('#sv-place').onclick = svPlace;
+  $('#sv-del').onclick = svDelete;
+  $('#sv-rename').onclick = svRename;
+  $('#sv-unsel').onclick = () => svSelect(null);
+  $('#sv-done').onclick = () => closeStreetView(true);
+}
+
 function openMedia(title, node) {
   $('#media-name').textContent = title || '';
   $('#media-body').replaceChildren(node);
@@ -463,7 +777,7 @@ function show(id) {
 }
 
 const ctx = {
-  assetUrl, chooseImage, openPano, openMedia, guide, toast,
+  assetUrl, chooseImage, openPano, openStreetView, openMedia, guide, toast,
   isEditing: () => current === 'edit',
   changed(opts = {}) {
     if (!doc) return;
@@ -484,6 +798,7 @@ function startEdit() {
   $('#doc-title').value = doc.title || '';
   placing = false;
   renderEdit(true);
+  renderSaveStatus();
   if (!assetUrl(floor().imageAssetId)) $('#tool-hint').textContent = '';
 }
 
@@ -582,16 +897,15 @@ function startScreen() {
   // 体験用：URL に何も付けなくても見本をすぐ開く（続きから・新しくつくるは出さない）
   loadSample();
 }
+/** 自動保存があれば「続きから」をいちばん上に目立たせる。無ければ「見本を見る」を目立たせる（今までどおり） */
 async function refreshLocalButton() {
-  try {
-    const d = await idbGet('current');
-    if (d && d.format === FORMAT) {
-      localDoc = d;
-      const b = $('#btn-open-local');
-      b.hidden = false;
-      b.textContent = `続きから（この端末の自動保存：${d.title || '無題'}）`;
-    }
-  } catch (_) { /* IndexedDB が使えないときは出さない */ }
+  const m = await getLocalMeta();
+  $('#local-box').hidden = !m;
+  $('#btn-sample').classList.toggle('primary', !m);
+  if (m) {
+    const when = stamp(m.at);
+    $('#local-note').textContent = `${m.title ? `「${m.title}」　` : ''}最後に保存した時刻：${when || '不明'}`;
+  }
 }
 
 async function loadSample() {
@@ -623,6 +937,8 @@ function show3dLink() {
 
 function init() {
   show3dLink();
+  // 端末の空きが少ないとき、ブラウザが自動保存を消さないよう頼む（許可されなくても動く）
+  try { if (AUTOSAVE && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (_) { /* 無視 */ }
   mapEdit = new MapView($('#edit-map'), {
     canMoveSpots: true,
     onSpotTap: (id) => { selectedId = id; placing = false; movingId = null; renderEdit(true); $('#panel').scrollTop = 0; },
@@ -651,17 +967,29 @@ function init() {
 
   // スタート
   $('#btn-sample').onclick = loadSample;
-  $('#btn-new').onclick = () => { doc = newDoc(); selectedId = null; startEdit(); scheduleSave(); };
+  $('#btn-new').onclick = async () => {
+    if (!(await okToReplaceAutosave('新しくつくる'))) return;   // 誤タップで作品が消えないよう確かめる
+    doc = newDoc(); selectedId = null; startEdit(); scheduleSave();
+  };
   $('#btn-open-file').onclick = () => { const i = $('#file-json'); i.value = ''; i.click(); };
   $('#file-json').onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) openJsonFile(f); };
   $('#btn-open-local').onclick = async () => {
-    if (!localDoc) return;
-    const d = await acceptDoc(localDoc);
-    if (d) { doc = d; selectedId = null; startEdit(); }
+    try {
+      const cur = await idbGet('current');
+      if (!cur) { $('#start-msg').textContent = '自動保存のデータが見つかりませんでした。'; refreshLocalButton(); return; }
+      const d = await acceptDoc(cur);
+      if (d) { doc = d; selectedId = null; placing = false; setSaveState('idle'); startEdit(); }
+    } catch (e) {
+      $('#start-msg').textContent = '自動保存のデータを開けませんでした。' + (e && e.message ? e.message : '');
+    }
   };
 
   // つくる
-  $('#edit-back').onclick = async () => { await saveNow(); startScreen(); };
+  $('#edit-back').onclick = async () => {
+    const ok = await saveNow();
+    startScreen();
+    if (!ok) $('#start-msg').textContent = '保存できませんでした。つくる画面にもどって「ファイルにも残す」を押してね。';
+  };
   $('#doc-title').oninput = (e) => { doc.title = e.target.value; scheduleSave(); };
   $('#edit-save').onclick = saveFlow;
   $('#edit-view').onclick = () => { startView('edit'); };
@@ -675,10 +1003,19 @@ function init() {
 
   // 見る
   $('#view-back').onclick = () => { if (viewFrom === 'edit') startEdit(); else startScreen(); };
-  $('#view-edit').onclick = () => startEdit();
+  $('#view-edit').onclick = async () => {
+    if (viewFrom === 'start') {
+      // 見本（見る専用）から入るとき：見本のコピーを編集することになり、自動保存に入る
+      if (!(await okToReplaceAutosave('この見本をコピーして編集する'))) return;
+      startEdit(); scheduleSave();
+      return;
+    }
+    startEdit();
+  };
 
   // 重ね表示
   bindPanoButtons();
+  bindStreetViewButtons();
   $('#media-close').onclick = () => { $('#overlay-media').hidden = true; $('#media-body').replaceChildren(); };
 
   startScreen();

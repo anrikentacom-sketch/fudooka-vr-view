@@ -15,7 +15,9 @@
 //   ctx.assetUrl(id)         … 写真の assetId から表示用URLを得る（無ければ null）
 //   ctx.chooseImage(kind)    … 写真を選ぶ窓を開く。assetId か null を返す（kind: 'pano'|'photo'）
 //   ctx.changed()            … 変更を知らせる（自動保存・地図の再描画）
-//   ctx.openPano({url,urls,title,note,view,onSetView}) … 360度ビューを開く（urls は連続写真のURLの並び。省略なら url の1枚）
+//   ctx.openPano({url,urls,ids,links,title,note,view,onSetView}) … 360度ビューを開く（urls は連続写真のURLの並び。省略なら url の1枚。
+//                              ids は urls と同じ順の assetId、links は pano.links。あると写真の中に矢印が出る）
+//   ctx.openStreetView({title,ids,links,onDone}) … 「ストリートビューをつくる」画面を開く。「できた」で onDone(新しい links) が呼ばれる
 //   ctx.openMedia(title, node) … 写真・3D用の簡易表示を開く
 //   ctx.guide(title, msg)    … お知らせ窓を出す
 //   ctx.isEditing()          … 「つくる」画面かどうか
@@ -57,6 +59,28 @@ function seriesIds(spot) {
   if (!head) return rest;
   return rest[0] === head ? rest : [head, ...rest.slice(1)];
 }
+/** 連続写真のうち、写真のファイルがあるものだけ { id, url } の並びにする（矢印は id で結ぶので、url と id をいっしょに持つ） */
+function seriesPairs(spot, ctx) {
+  return seriesIds(spot).map((id) => ({ id, url: ctx.assetUrl(id) })).filter((p) => p.url);
+}
+/** pano.links のうち、いまの連続写真に入っている写真どうしを結ぶ矢印の数 */
+function linkCount(spot) {
+  const p = spot.pano || {};
+  if (!Array.isArray(p.links)) return 0;
+  const set = new Set(seriesIds(spot));
+  return p.links.filter((l) => l && typeof l === 'object' && set.has(l.from) && set.has(l.to)).length;
+}
+/**
+ * 連続写真から外れた写真を指す links を消す（並べ替えでは呼ばない：assetId で結ぶので順番は関係ない）。
+ * from・to が文字列の矢印だけを調べる。ほかの形のもの・知らない欄は、そのまま残す。
+ */
+function pruneLinks(spot) {
+  const p = spot.pano;
+  if (!p || !Array.isArray(p.links)) return;
+  const set = new Set(seriesIds(spot));
+  p.links = p.links.filter((l) => !(l && typeof l === 'object' && typeof l.from === 'string' && typeof l.to === 'string'
+    && !(set.has(l.from) && set.has(l.to))));
+}
 /** series を書きかえる。先頭と pano.assetId をそろえる（1枚だけのときも series は残す＝古い読み手には影響なし） */
 function setSeries(spot, ids) {
   spot.pano.series = ids;
@@ -78,10 +102,12 @@ export const SPOT_TYPES = {
       this.create(spot);
       const url = ctx.assetUrl(spot.pano.assetId);
       const ids = seriesIds(spot);
-      const urls = ids.map((id) => ctx.assetUrl(id)).filter(Boolean);
-      // 向きを決めるときは、最初の1枚だけを開く
+      const pairs = seriesPairs(spot, ctx);
+      const urls = pairs.map((p) => p.url);
+      // 向きを決めるときは、最初の1枚だけを開く（矢印は出さない）
       const open = (setView) => ctx.openPano({
-        url, urls: setView ? [url] : urls, title: spot.label, note: spot.note, view: spot.pano.initialView,
+        url, urls: setView ? [url] : urls, ids: setView ? [] : pairs.map((p) => p.id), links: setView ? [] : spot.pano.links,
+        title: spot.label, note: spot.note, view: spot.pano.initialView,
         onSetView: setView ? (v) => { spot.pano.initialView = v; ctx.changed(); } : null,
       });
 
@@ -97,7 +123,8 @@ export const SPOT_TYPES = {
         const a = seriesIds(spot);
         if (a.length < 2) return;
         a.splice(i, 1);
-        setSeries(spot, a); ctx.changed();
+        setSeries(spot, a); pruneLinks(spot);   // はずした写真につながる矢印も消す
+        ctx.changed();
       };
       const seriesList = ids.length >= 2 ? el('ol', { class: 'series-list' }, ids.map((id, i) => el('li', {},
         el('span', { class: 'series-no' }, String(i + 1)),
@@ -118,6 +145,7 @@ export const SPOT_TYPES = {
               if (!id) return;
               spot.pano.assetId = id;
               if (Array.isArray(spot.pano.series) && spot.pano.series.length) spot.pano.series[0] = id; // 連続写真の最初も入れかえる
+              pruneLinks(spot);   // 入れかえで外れた写真につながる矢印は消す
               ctx.changed();
             },
           }, url ? '別の写真につなぎなおす' : 'この場所に写真をつなぐ'),
@@ -135,12 +163,24 @@ export const SPOT_TYPES = {
               setSeries(spot, a); ctx.changed();
             },
           }, '写真を足す（歩く順番の最後に入る）'),
+          pairs.length >= 2 && el('div', { class: 'sv-box' },
+            el('button', {
+              class: 'btn accent', type: 'button',
+              onclick: () => ctx.openStreetView({
+                title: spot.label, ids: pairs.map((p) => p.id), links: spot.pano.links,
+                onDone: (links) => { spot.pano.links = links; ctx.changed(); },
+              }),
+            }, 'ストリートビューをつくる（矢印を置く）'),
+            el('p', { class: 'hint' }, linkCount(spot)
+              ? `いま置いてある矢印：${linkCount(spot)}こ。写真の中の矢印をタップして進めます。`
+              : '写真の中に矢印を置くと、矢印をタップして、つぎの写真へ進めます。')),
           seriesList));
     },
     open(spot, ctx) {
       this.create(spot);
       const url = ctx.assetUrl(spot.pano.assetId);
-      const urls = seriesIds(spot).map((id) => ctx.assetUrl(id)).filter(Boolean);
+      const pairs = seriesPairs(spot, ctx);
+      const urls = pairs.map((p) => p.url);
       if (!url) {
         ctx.guide('ここに360度写真をつなごう',
           ctx.isEditing()
@@ -148,7 +188,8 @@ export const SPOT_TYPES = {
             : '「この地図を編集する」を押して、このスポットを選び、「この場所に写真をつなぐ」で写真を選ぼう。');
         return;
       }
-      ctx.openPano({ url, urls, title: spot.label, note: spot.note, view: spot.pano.initialView, onSetView: null });
+      ctx.openPano({ url, urls, ids: pairs.map((p) => p.id), links: spot.pano.links,
+        title: spot.label, note: spot.note, view: spot.pano.initialView, onSetView: null });
     },
   },
 

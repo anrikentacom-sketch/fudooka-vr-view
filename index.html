@@ -16,7 +16,7 @@
 </script>
 <style>
 /* 体験用：つくる機能（新しくつくる・続きから・編集）を出さない */
-#btn-new, #btn-open-file, #btn-open-local, #view-edit, #view-back { display: none !important; }
+#btn-new, #btn-open-file, #btn-open-local, #local-box, #view-edit, #view-back { display: none !important; }
 </style>
 </head>
 <body>
@@ -27,10 +27,14 @@
     <h1>つなぐマップ360</h1>
     <p class="lead">校舎の地図の丸いマークをタップして、360度写真で学校の中を見てみよう。</p>
     <div class="btn-col">
+      <!-- 自動保存があるときだけ出る（app.js が出す）。いちばん上で目立たせる -->
+      <div id="local-box" class="local-box" hidden>
+        <button id="btn-open-local" class="btn primary big" type="button">続きから（この iPad の自動保存）</button>
+        <p id="local-note" class="hint"></p>
+      </div>
       <button id="btn-sample" class="btn primary big">見本を見る</button>
       <button id="btn-new" class="btn big">新しくつくる</button>
       <button id="btn-open-file" class="btn big">続きから（保存したファイルを選ぶ）</button>
-      <button id="btn-open-local" class="btn big" hidden>続きから（この端末の自動保存）</button>
       <a id="link-3d" class="btn big" href="map3d.html" hidden>3Dマップで見る（試作）</a>
     </div>
     <p id="start-msg" class="msg" role="status"></p>
@@ -45,7 +49,7 @@
       <span class="sr">題名</span>
       <input id="doc-title" type="text" placeholder="題名（例：不動岡高校 校内案内 3班）" autocomplete="off">
     </label>
-    <button id="edit-save" class="btn">データを保存する</button>
+    <button id="edit-save" class="btn" aria-describedby="save-note">ファイルにも残す</button>
     <button id="edit-view" class="btn primary">できあがりを見る</button>
   </header>
   <div class="edit-body">
@@ -65,7 +69,10 @@
     </div>
     <aside id="panel" class="panel" aria-label="スポットの設定"></aside>
   </div>
-  <footer id="save-status" class="statusbar" role="status">まだ変更はありません</footer>
+  <footer class="statusbar">
+    <span id="save-status" role="status">変更すると、自動で保存されます（この iPad の中）</span>
+    <small id="save-note" class="save-note">この iPad の中には、自動で保存されています。ほかの iPad や先生に渡すときは、ファイルにも残してね。</small>
+  </footer>
 </section>
 
 <!-- ============ 画面3：見る ============ -->
@@ -105,6 +112,56 @@
     <button id="pano-setview" class="btn primary" hidden>この向きで始める</button>
   </div>
 </div>
+
+<!-- ============ ストリートビューをつくる（全画面）：写真の中に矢印を置く ============ -->
+<div id="overlay-sv" class="overlay" role="dialog" aria-label="ストリートビューをつくる" hidden>
+  <div id="sv-host"></div>
+  <div id="sv-cross" class="sv-cross" aria-hidden="true"></div>
+  <div class="pano-bar top">
+    <span id="sv-name" class="pano-name"></span>
+  </div>
+  <p id="sv-msg" class="pano-msg sv-msg" role="status" hidden></p>
+  <p id="sv-loading" class="pano-loading" role="status" hidden>写真を読みこんでいます…</p>
+  <div class="sv-bottom">
+    <div id="sv-sel" class="sv-sel" hidden>
+      <span id="sv-sel-text" class="sv-sel-text"></span>
+      <button id="sv-del" class="btn danger" type="button">この矢印を消す</button>
+      <button id="sv-rename" class="btn" type="button">矢印の名前を変える</button>
+      <button id="sv-unsel" class="btn" type="button">選ぶのをやめる</button>
+    </div>
+    <div class="pano-bar bottom sv-bar">
+      <div class="pano-series">
+        <button id="sv-prev" class="btn" type="button">◀ まえの写真</button>
+        <span id="sv-count" class="pano-count" aria-live="polite"></span>
+        <button id="sv-next" class="btn" type="button">つぎの写真 ▶</button>
+      </div>
+      <button id="sv-place" class="btn primary" type="button">矢印をここに置く</button>
+      <label class="sv-check"><input id="sv-back" type="checkbox"> 帰りの矢印も、行き先の写真の反対の向きに置く</label>
+      <button id="sv-done" class="btn" type="button">できた（矢印を保存して、もどる）</button>
+    </div>
+  </div>
+</div>
+
+<!-- 矢印の行き先の写真を選ぶ -->
+<dialog id="dlg-dest">
+  <h3>どの写真へ進む矢印にする？</h3>
+  <p id="dest-note" class="hint"></p>
+  <div id="dest-list" class="pick-list"></div>
+  <div class="dlg-actions"><button id="dest-cancel" class="btn" type="button">矢印を置くのをやめる</button></div>
+</dialog>
+
+<!-- 文字を入れる（矢印の名前） -->
+<dialog id="dlg-text">
+  <form id="text-form" method="dialog">
+    <h3 id="text-title"></h3>
+    <p id="text-note" class="hint"></p>
+    <input id="text-input" type="text" maxlength="20" autocomplete="off">
+    <div class="dlg-actions" style="gap:8px">
+      <button id="text-cancel" class="btn" type="button">名前を変えない</button>
+      <button id="text-ok" class="btn primary" type="submit">この名前にする</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- 写真・3D の簡易表示 -->
 <div id="overlay-media" class="overlay media" hidden>

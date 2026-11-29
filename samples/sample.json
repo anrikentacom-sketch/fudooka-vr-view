@@ -30,6 +30,106 @@
               "a-p094",
               "a-p095"
             ],
+            "links": [
+              {
+                "from": "a-p087",
+                "to": "a-p088",
+                "yaw": 0,
+                "pitch": -5,
+                "label": "つぎ"
+              },
+              {
+                "from": "a-p088",
+                "to": "a-p087",
+                "yaw": 180,
+                "pitch": -5,
+                "label": "まえ"
+              },
+              {
+                "from": "a-p088",
+                "to": "a-p089",
+                "yaw": 0,
+                "pitch": -5,
+                "label": "つぎ"
+              },
+              {
+                "from": "a-p089",
+                "to": "a-p088",
+                "yaw": 180,
+                "pitch": -5,
+                "label": "まえ"
+              },
+              {
+                "from": "a-p089",
+                "to": "a-p091",
+                "yaw": 0,
+                "pitch": -5,
+                "label": "つぎ"
+              },
+              {
+                "from": "a-p091",
+                "to": "a-p089",
+                "yaw": 180,
+                "pitch": -5,
+                "label": "まえ"
+              },
+              {
+                "from": "a-p091",
+                "to": "a-p092",
+                "yaw": 0,
+                "pitch": -5,
+                "label": "つぎ"
+              },
+              {
+                "from": "a-p092",
+                "to": "a-p091",
+                "yaw": 180,
+                "pitch": -5,
+                "label": "まえ"
+              },
+              {
+                "from": "a-p092",
+                "to": "a-p093",
+                "yaw": 0,
+                "pitch": -5,
+                "label": "つぎ"
+              },
+              {
+                "from": "a-p093",
+                "to": "a-p092",
+                "yaw": 180,
+                "pitch": -5,
+                "label": "まえ"
+              },
+              {
+                "from": "a-p093",
+                "to": "a-p094",
+                "yaw": 0,
+                "pitch": -5,
+                "label": "つぎ"
+              },
+              {
+                "from": "a-p094",
+                "to": "a-p093",
+                "yaw": 180,
+                "pitch": -5,
+                "label": "まえ"
+              },
+              {
+                "from": "a-p094",
+                "to": "a-p095",
+                "yaw": 0,
+                "pitch": -5,
+                "label": "つぎ"
+              },
+              {
+                "from": "a-p095",
+                "to": "a-p094",
+                "yaw": 180,
+                "pitch": -5,
+                "label": "まえ"
+              }
+            ],
             "initialView": {
               "yaw": 0,
               "pitch": 0,

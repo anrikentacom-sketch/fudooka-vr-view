@@ -8,12 +8,55 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const Q_FIX = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // 端末の「上」を -Z 向きにそろえる
 
+// ---- ストリートビューの矢印（pano.links）の絵と大きさ ----
+const ARROW_R = 400;                  // 矢印を置く球の半径（写真の球は 500）
+const ARROW_W = 64, ARROW_H = 90;     // 矢印の札の大きさ（円の直径 64、下にラベル）。canvas 256x360 を 1/4 にした大きさ
+const ARROW_CIRCLE_R = 32;            // 円の半径（上の大きさと同じ単位）
+
+/** 矢印の絵を canvas に描く。白地に濃い縁・半透明。下に名前の札。selected なら黄色の輪を足す */
+function drawArrowCanvas(label, selected) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 360;
+  const g = c.getContext('2d');
+  if (selected) {
+    g.beginPath(); g.arc(128, 128, 116, 0, Math.PI * 2);
+    g.lineWidth = 20; g.strokeStyle = '#ffd23f'; g.stroke();
+  }
+  g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(255,255,255,0.82)'; g.fill();
+  g.lineWidth = 12; g.strokeStyle = 'rgba(28,36,48,0.92)'; g.stroke();
+  g.lineWidth = 22; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(28,36,48,0.92)';
+  for (const dy of [0, 44]) {
+    g.beginPath(); g.moveTo(74, 136 + dy); g.lineTo(128, 82 + dy); g.lineTo(182, 136 + dy); g.stroke();
+  }
+  const text = String(label || '').trim();
+  if (text) {
+    let size = 60, shown = text;
+    const font = (s) => `700 ${s}px -apple-system, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif`;
+    g.font = font(size);
+    while (size > 36 && g.measureText(shown).width > 212) { size -= 4; g.font = font(size); }
+    while (shown.length > 1 && g.measureText(shown).width > 212) shown = shown.slice(0, -1);
+    if (shown !== text) shown += '…';
+    const w = Math.min(248, g.measureText(shown).width + 40);
+    const x = 128 - w / 2, y = 256, h = 96, r = 28;
+    g.beginPath();
+    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+    g.fillStyle = 'rgba(255,255,255,0.92)'; g.fill();
+    g.lineWidth = 6; g.strokeStyle = 'rgba(28,36,48,0.92)'; g.stroke();
+    g.fillStyle = '#1c2430'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(shown, 128, y + h / 2 + 2);
+  }
+  return c;
+}
+
 export class PanoViewer {
   /**
    * @param {HTMLElement} host canvas を入れる箱（大きさを持っていること）
    * @param {{onTap?:()=>void}} opts
    */
   constructor(host, opts = {}) {
+    this.arrows = [];   // 画面の中の矢印（スプライト）
     this.host = host;
     this.onTap = opts.onTap || (() => {});
     this.yaw = 0; this.pitch = 0; this.fov = 75; // yaw は右向きが正（度ではなくラジアン）
@@ -54,17 +97,25 @@ export class PanoViewer {
    * 写真を読み込んで表示を始める。
    * @param {string|string[]} urls 写真のURL。配列なら連続写真（歩く順番）
    * @param {{yaw?:number,pitch?:number,fov?:number}} view 最初の向き（度）
-   * @param {{onIndex?:(i:number,n:number)=>void, onLoading?:(on:boolean)=>void}} hooks
+   * @param {{onIndex?:(i:number,n:number)=>void, onLoading?:(on:boolean)=>void,
+   *   ids?:string[], links?:object[], onArrow?:(link:object)=>void, onError?:()=>void, startIndex?:number}} hooks
+   *   ids = urls と同じ順の assetId。links = pano.links（from が今の写真のものを矢印で出す）。
+   *   onArrow を渡さなければ、矢印のタップは to の写真へ進む。
    */
   async open(urls, view, hooks = {}) {
     this._clearAll();
     this.urls = Array.isArray(urls) ? urls.slice() : [urls];
+    this.ids = Array.isArray(hooks.ids) ? hooks.ids.slice() : [];
+    this.links = Array.isArray(hooks.links) ? hooks.links : [];
+    this.onArrow = hooks.onArrow || null;
+    this.onError = hooks.onError || (() => {});
     this.onIndex = hooks.onIndex || (() => {});
     this.onLoading = hooks.onLoading || (() => {});
     const v = view || {};
     this.yaw = (v.yaw || 0) * DEG; this.pitch = (v.pitch || 0) * DEG; this.fov = v.fov || 75;
     this.gyro = false; this.stereo = false;
-    await this._goTo(0);   // 読めなければ例外（呼び出し側がお知らせを出す）
+    const start = Math.min(Math.max(0, hooks.startIndex | 0), this.urls.length - 1);
+    await this._goTo(start);   // 読めなければ例外（呼び出し側がお知らせを出す）
     if (!this.urls.length) return;   // 読みこみ中に閉じられた
     this._resize();
     this.start();
@@ -77,8 +128,91 @@ export class PanoViewer {
     return this._goTo(i);
   }
 
+  /** assetId の写真へ進む（ids に無ければ何もしない）。読めなければ例外 */
+  goToId(id) {
+    const i = this.ids.indexOf(id);
+    if (i < 0 || i === this.index) return Promise.resolve();
+    return this._goTo(i);
+  }
+
+  // ---- ストリートビューの矢印 ----
+  /** links を差しかえて、矢印を描きなおす（つくる画面で、置いた矢印をすぐ見せるため） */
+  setLinks(links) {
+    this.links = Array.isArray(links) ? links : [];
+    this._rebuildArrows();
+  }
+  /** 選んでいる矢印（黄色の輪が付く）。null で選ばない */
+  setSelected(link) {
+    this.selectedLink = link || null;
+    this._rebuildArrows();
+  }
+  /** いまの写真から出ている（見える）矢印の links の並び */
+  visibleLinks() { return this.arrows.map((a) => a.userData.link); }
+  _disposeArrows() {
+    for (const a of this.arrows) {
+      this.scene.remove(a);
+      if (a.material.map) a.material.map.dispose();
+      a.material.dispose();
+    }
+    this.arrows = [];
+  }
+  _rebuildArrows() {
+    this._disposeArrows();
+    const here = this.ids[this.shownIndex];
+    if (!here) return;
+    for (const l of this.links) {
+      if (!l || typeof l !== 'object' || l.from !== here) continue;
+      const to = this.ids.indexOf(l.to);
+      if (to < 0 || to === this.shownIndex) continue;                    // 行き先の写真が無い・自分自身
+      if (typeof l.yaw !== 'number' || typeof l.pitch !== 'number' || !isFinite(l.yaw + l.pitch)) continue;
+      const tex = new THREE.CanvasTexture(drawArrowCanvas(l.label, l === this.selectedLink));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+      const y = l.yaw * DEG, p = Math.max(-89, Math.min(89, l.pitch)) * DEG;
+      sp.position.set(Math.cos(p) * Math.sin(y), Math.sin(p), -Math.cos(p) * Math.cos(y)).multiplyScalar(ARROW_R);
+      sp.scale.set(ARROW_W, ARROW_H, 1);
+      sp.center.set(0.5, 1 - 128 / 360);   // 円の中心を、指定の向きに合わせる
+      sp.renderOrder = 10;
+      sp.userData.link = l;
+      this.scene.add(sp);
+      this.arrows.push(sp);
+    }
+  }
+  /** 画面の座標（clientX/Y）にある矢印の link。無ければ null。円と下のラベルを含み、44px 以上の広さを確保 */
+  _hitArrow(cx, cy) {
+    if (this.stereo || !this.arrows.length) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    this._applyCamera();
+    this.camera.fov = this.fov; this.camera.aspect = rect.width / rect.height;
+    this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
+    const ppu = (rect.height / 2) / (Math.tan(this.fov * DEG / 2) * ARROW_R);   // 1単位あたりの画面px
+    const dir = this.camera.getWorldDirection(new THREE.Vector3());
+    const v = new THREE.Vector3();
+    let best = null;
+    for (const sp of this.arrows) {
+      if (dir.dot(sp.position) <= 0) continue;   // うしろ向き
+      v.copy(sp.position).project(this.camera);
+      const sx = rect.left + (v.x + 1) / 2 * rect.width, sy = rect.top + (1 - v.y) / 2 * rect.height;
+      const dx = cx - sx, dy = cy - sy;
+      const half = Math.max(ARROW_CIRCLE_R * ppu * 1.2, 26);
+      const down = Math.max((ARROW_H - ARROW_W + ARROW_CIRCLE_R) * ppu * 1.1, 26);
+      if (Math.abs(dx) <= half && dy >= -half && dy <= down) {
+        const d = Math.hypot(dx, dy);
+        if (!best || d < best.d) best = { d, link: sp.userData.link };
+      }
+    }
+    return best ? best.link : null;
+  }
+  _arrowTapped(link) {
+    if (this.onArrow) { this.onArrow(link); return; }
+    this.goToId(link.to).catch(() => this.onError());
+  }
+
   // ---- 写真（テクスチャ）のキャッシュ：いま表示中＋前後1枚ずつまで。それ以外は dispose ----
   _clearAll() {
+    this._disposeArrows();
+    this.ids = []; this.links = []; this.selectedLink = null;
     this.token = (this.token || 0) + 1;   // 読みこみ中の古い要求を無効にする
     this.keep = new Set();
     for (const t of (this.cache || new Map()).values()) t.dispose();
@@ -131,6 +265,7 @@ export class PanoViewer {
     this.texture = tex;
     this.mat.map = tex; this.mat.color.set(0xffffff); this.mat.needsUpdate = true;
     this.shownIndex = i;
+    this._rebuildArrows();   // この写真から出る矢印に入れかえる
     this.onLoading(false);
     // 前後1枚を先読み（失敗しても無視）
     for (const k of [i + 1, i - 1]) if (k >= 0 && k < this.urls.length) this._getTex(this.urls[k]).catch(() => {});
@@ -266,7 +401,11 @@ export class PanoViewer {
       if (!p) return;
       this.ptrs.delete(e.pointerId);
       const g = this.gesture;
-      if (g && g.type === 'drag' && !g.moved && performance.now() - p.t < 400 && e.type === 'pointerup') this.onTap();
+      if (g && g.type === 'drag' && !g.moved && performance.now() - p.t < 400 && e.type === 'pointerup') {
+        // なぞらずに軽く触れたときだけ、矢印を押したことにする。矢印があたったら、画面の右・左タップなどより優先
+        const hit = this._hitArrow(e.clientX, e.clientY);
+        if (hit) { e.svArrow = true; this._arrowTapped(hit); } else this.onTap();
+      }
       this.gesture = this.ptrs.size === 1 ? { type: 'drag', moved: true } : null;
     };
     c.addEventListener('pointerup', end);

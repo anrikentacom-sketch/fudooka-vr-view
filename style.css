@@ -127,7 +127,13 @@ textarea { min-height: 84px; resize: vertical; }
 .series-list .btn:disabled { opacity: .4; cursor: default; }
 .spot-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .spot-list .btn { width: 100%; text-align: left; }
-.statusbar { padding: 6px 12px; font-size: 14px; color: var(--muted); background: var(--panel); border-top: 2px solid var(--line); }
+.statusbar { padding: 6px 12px; font-size: 14px; color: var(--muted); background: var(--panel); border-top: 2px solid var(--line); display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; }
+.statusbar .error { color: #c0392b; font-weight: 700; }
+@media (prefers-color-scheme: dark) { .statusbar .error { color: #ff8b7e; } }
+.statusbar .save-warn { color: var(--text); font-size: 12px; }
+.statusbar .save-note { font-size: 12px; }
+.local-box { display: flex; flex-direction: column; gap: 6px; }
+.local-box .hint { font-size: 13px; text-align: center; }
 
 @media (orientation: portrait) {
   .edit-body { flex-direction: column; }
@@ -234,3 +240,30 @@ dialog h3 { font-size: 20px; margin-bottom: 8px; }
   background: rgba(0, 0, 0, .65); color: #fff; padding: 10px 16px; border-radius: 10px; text-align: center; font-size: 15px; line-height: 1.5;
   transition: opacity .6s; pointer-events: none; }
 .pano-hint.fade { opacity: 0; }
+
+/* ---- ストリートビューをつくる（矢印を置く画面） ---- */
+#sv-host { position: absolute; inset: 0; touch-action: none; }
+#sv-host canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.sv-box { margin-top: 12px; }
+.sv-box > .btn { width: 100%; }
+.sv-box > .hint { margin-top: 6px; }
+/* 画面の中央の十字（白い線に黒い縁：明るい写真でも暗い写真でも見える） */
+.sv-cross { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; pointer-events: none; z-index: 1; }
+.sv-cross::before, .sv-cross::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.75); border-radius: 1px; }
+.sv-cross::before { left: 0; right: 0; top: 23px; height: 2px; }
+.sv-cross::after { top: 0; bottom: 0; left: 23px; width: 2px; }
+.sv-msg { bottom: auto; top: calc(64px + env(safe-area-inset-top)); }
+.sv-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; z-index: 3; }
+.sv-bottom .pano-bar { position: static; }
+.sv-bar .pano-series { flex: 1 0 100%; }
+.sv-check { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 8px; font-weight: 600; color: #fff; cursor: pointer; }
+.sv-check input { width: 26px; height: 26px; flex: none; }
+.sv-sel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px;
+  background: rgba(255, 210, 63, .95); color: #1c2430; }
+.sv-sel-text { flex: 1 0 100%; text-align: center; font-weight: 700; }
+.sv-sel .btn { background: #fff; color: #111; border-color: #1c2430; }
+.sv-sel .btn.danger { color: #b3261e; border-color: #b3261e; }
+#overlay-sv .pano-bar .btn.primary { background: #6bb2ff; border-color: #6bb2ff; color: #07121f; }
+#dest-list .pick-item.default { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+.dest-no { font-weight: 700; }
+#text-input { margin-top: 4px; }
