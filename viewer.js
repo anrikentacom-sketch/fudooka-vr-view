@@ -396,8 +396,10 @@ export class PanoViewer {
   _handleOrientation(e) {
     if (e.alpha == null || e.beta == null || e.gamma == null) return;
     this.gotOri = true;
-    const orient = ((screen.orientation && screen.orientation.angle != null)
-      ? screen.orientation.angle : (window.orientation || 0)) * DEG;
+    // 画面の向き：iPhone・iPad（Safari）は window.orientation（0・90・-90・180）を優先する。
+    // iPad では screen.orientation.angle が、端末の傾き（alpha・beta・gamma）の基準と合わず、画面が90度回って見えることがあったため（11/30 本人の実機）
+    const orient = ((typeof window.orientation === 'number') ? window.orientation
+      : ((screen.orientation && screen.orientation.angle != null) ? screen.orientation.angle : 0)) * DEG;
     this.euler.set(e.beta * DEG, e.alpha * DEG, -e.gamma * DEG, 'YXZ');
     this.devQ.setFromEuler(this.euler);
     this.devQ.multiply(Q_FIX);

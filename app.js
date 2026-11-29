@@ -16,6 +16,7 @@ const SAMPLES = {
   ],
   // group は見出し。同じ group が続く間は1つの見出しの下にならぶ。場所（棟・階）は、本人が確かめたことだけ書く。
   pano: [
+    { group: '3階の渡り廊下', src: 'samples/pano/pano-083.jpg', name: '3階の渡り廊下（写真083）', width: 2048, height: 1024 },
     { group: '情報学習室の中（教科研究棟3階）', src: 'samples/pano/pano-068.jpg', name: '情報学習室の中（写真068）', width: 2048, height: 1024 },
     { group: '情報学習室の中（教科研究棟3階）', src: 'samples/pano/pano-071.jpg', name: 'パソコンがたくさんある広い部屋（写真071）', width: 2048, height: 1024 },
     { group: '情報学習室の中（教科研究棟3階）', src: 'samples/pano/pano-073.jpg', name: '情報学習室の中（写真073）', width: 2048, height: 1024 },
@@ -28,8 +29,6 @@ const SAMPLES = {
     { group: '3階の廊下（エレベーター〜情報学習室の前）', src: 'samples/pano/pano-093.jpg', name: '廊下の奥に窓がある所（写真093）', width: 2048, height: 1024 },
     { group: '3階の廊下（エレベーター〜情報学習室の前）', src: 'samples/pano/pano-094.jpg', name: '扉が並ぶ廊下（写真094）', width: 2048, height: 1024 },
     { group: '3階の廊下（エレベーター〜情報学習室の前）', src: 'samples/pano/pano-095.jpg', name: '教室前の廊下（写真095）', width: 2048, height: 1024 },
-    { group: '3階の渡り廊下', src: 'samples/pano/pano-083.jpg', name: '3階の渡り廊下（写真083）', width: 2048, height: 1024 },
-    { group: '3階の渡り廊下', src: 'samples/pano/pano-086.jpg', name: '3階の渡り廊下（写真086）', width: 2048, height: 1024 },
   ],
   photo: [],
 };
@@ -417,7 +416,7 @@ function chooseImage(kind) {
     for (const s of samples) {
       if (s.group && s.group !== lastGroup) { list.append(el('h4', { class: 'pick-group' }, s.group)); lastGroup = s.group; }
       list.append(el('button', { class: 'btn pick-item', type: 'button', onclick: () => finish(addSampleAsset(s)) },
-        el('img', { src: s.src, alt: '' }), el('span', {}, `見本：${s.name}`)));
+        el('img', { src: s.src, alt: '' }), el('span', {}, s.name)));
     }
     const input = $('#file-img');
     $('#pick-file').onclick = () => { input.value = ''; input.click(); };
@@ -934,19 +933,6 @@ function renderPanel() {
       el('label', { for: 'spot-label' }, '場所の名前'),
       el('input', { id: 'spot-label', type: 'text', value: sp.label || '', placeholder: '例：昇降口',
         oninput: (e) => { sp.label = e.target.value; ctx.changed({ panel: false }); } })),
-    el('div', { class: 'field' },
-      el('div', { class: 'lbl', style: 'font-weight:600' }, 'スポットの場所'),
-      el('div', { class: 'row' },
-        el('button', { class: 'btn' + (movingId === sp.id ? ' primary' : ''), type: 'button', 'aria-pressed': String(movingId === sp.id),
-          onclick: () => { movingId = (movingId === sp.id) ? null : sp.id; placing = false; renderEdit(true); } },
-          movingId === sp.id ? '動かすのをやめる' : 'この場所を動かす')),
-      el('p', { class: 'hint' }, movingId === sp.id ? '動かしたい場所を、地図の上でタップしてね。' : '「この場所を動かす」を押して、地図をタップ。または、スポットを指でなぞって動かせます。'),
-      el('div', { class: 'row' }, [['←', -1, 0, '左へ少し動かす'], ['→', 1, 0, '右へ少し動かす'], ['↑', 0, -1, '上へ少し動かす'], ['↓', 0, 1, '下へ少し動かす']].map(([t, dx, dy, aria]) =>
-        el('button', { class: 'btn', type: 'button', 'aria-label': aria, onclick: () => {
-          sp.x = Math.min(1, Math.max(0, Math.round((sp.x + dx * 0.005) * 1e4) / 1e4));
-          sp.y = Math.min(1, Math.max(0, Math.round((sp.y + dy * 0.005) * 1e4) / 1e4));
-          ctx.changed({ panel: false });
-        } }, t)))),
     el('div', { class: 'field' }, el('label', { for: 'spot-type' }, '種類'), typeSel),
     el('div', { class: 'field' },
       el('label', { for: 'spot-note' }, 'ひとこと説明'),

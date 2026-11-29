@@ -346,3 +346,19 @@ dialog h3 { font-size: 20px; margin-bottom: 8px; }
 .start-slide .demo-btn.primary { background: var(--panel); color: var(--text); border-color: var(--line); }
 .start-slide .demo-btn.primary .demo-no { background: var(--primary); color: var(--on-primary); }
 .start-slide .demo-btn:hover { border-color: var(--primary); }
+
+/* トップ画面は、上下にスクロールしない高さにおさめる（本人 11/30） */
+#screen-start { height: 100vh; height: 100dvh; overflow: hidden; }
+#screen-start .start-wrap { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding-block: 14px; margin: 0 auto; }
+#screen-start .start-head { flex: none; margin-bottom: 10px; }
+#screen-start .slide-track { flex: 1 1 auto; min-height: 0; }
+#screen-start .start-slide { min-height: 0; height: 100%; overflow-y: auto; padding: 22px; gap: 12px; }
+#screen-start .slide-nav { flex: none; margin-top: 10px; }
+#screen-start #start-msg:empty { display: none; }
+#screen-start .start-slide .demo-list { min-height: 0; }
+#screen-start .start-slide .demo-btn, #screen-start .start-slide a.btn.demo-btn { min-height: 0; }
+@media (max-height: 760px) {
+  #screen-start .start-head h1 { font-size: 26px; }
+  #screen-start .start-slide > h2, #screen-start .slide-title-row h2 { font-size: 24px; }
+  #screen-start .slide-steps, #screen-start .start-slide .card-text { font-size: 16px; line-height: 1.6; }
+}

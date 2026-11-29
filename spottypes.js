@@ -148,7 +148,7 @@ export const SPOT_TYPES = {
               pruneLinks(spot);   // 入れかえで外れた写真につながる矢印は消す
               ctx.changed();
             },
-          }, url ? '別の写真につなぎなおす' : 'この場所に写真をつなぐ'),
+          }, url ? '別の写真につなぎなおす' : '写真を選ぶ'),
           url && el('button', { class: 'btn', type: 'button', onclick: () => open(false) }, ids.length >= 2 ? '写真をつづけて見る' : '360度で見る'),
           url && el('button', { class: 'btn', type: 'button', onclick: () => open(true) }, '最初に見る向きを決める')),
         url && el('div', { class: 'series-box' },
@@ -186,8 +186,8 @@ export const SPOT_TYPES = {
       if (!url) {
         ctx.guide('ここに360度写真をつなごう',
           ctx.isEditing()
-            ? '設定パネルの「この場所に写真をつなぐ」を押して、写真を選んでね。'
-            : '「この地図を編集する」を押して、このスポットを選び、「この場所に写真をつなぐ」で写真を選ぼう。');
+            ? '設定パネルの「写真を選ぶ」を押して、写真を選んでね。'
+            : '「この地図を編集する」を押して、このスポットを選び、「写真を選ぶ」で写真を選ぼう。');
         return;
       }
       ctx.openPano({ url, urls, ids: pairs.map((p) => p.id), links: spot.pano.links,
@@ -220,7 +220,7 @@ export const SPOT_TYPES = {
               const id = await ctx.chooseImage('photo');
               if (id) { spot.photo.assetId = id; ctx.changed(); }
             },
-          }, url ? '別の写真につなぎなおす' : 'この場所に写真をつなぐ')),
+          }, url ? '別の写真につなぎなおす' : '写真を選ぶ')),
         el('div', { style: 'margin-top:8px' }, cap));
     },
     open(spot, ctx) {
