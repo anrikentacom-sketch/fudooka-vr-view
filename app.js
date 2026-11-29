@@ -615,6 +615,7 @@ async function loadSample() {
 // ============================================================
 function show3dLink() {
   // 3Dマップ（試作）のページが同じ場所にあるときだけ、入口のリンクを出す（1枚版などでは出さない）
+  if (!/^https?:$/.test(location.protocol)) return;
   try {
     fetch('map3d.html', { method: 'HEAD' }).then((r) => { if (r && r.ok) { const a = $('#link-3d'); if (a) a.hidden = false; } }).catch(() => {});
   } catch (_) { /* 無視 */ }
