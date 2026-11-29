@@ -242,15 +242,21 @@ export function northOf(tour, assetId, planSize) {
   if (northNum(ph) != null) return ph.north;
   const A = pos2(ph);
   if (!A || !planSize) return null;
-  let sx = 0, sy = 0, n = 0;
+  const ds = [];   // 矢印ごとの「地図の上」の推定（ラジアン）
   for (const l of tour.links || []) {
     if (!linkValid(l) || l.from !== assetId) continue;
     const B = pos2((tour.photos || []).find((p) => p.assetId === l.to));
     if (!B || Math.abs((B.x - A.x) * planSize.w) + Math.abs((B.y - A.y) * planSize.h) < planSize.w * 0.005) continue;
-    const d = (l.yaw - bearing(A, B, planSize)) * Math.PI / 180;
-    sx += Math.cos(d); sy += Math.sin(d); n++;
+    ds.push((l.yaw - bearing(A, B, planSize)) * Math.PI / 180);
   }
-  return n ? wrapYaw(Math.atan2(sy, sx) * 180 / Math.PI) : null;
+  const mean = (a) => Math.atan2(a.reduce((s, d) => s + Math.sin(d), 0), a.reduce((s, d) => s + Math.cos(d), 0)) * 180 / Math.PI;
+  if (!ds.length) return null;
+  let m = mean(ds);
+  if (ds.length >= 3) {   // 3本以上あるとき、平均から 30 度より外れた矢印（遠くの写真への近道など）は、平均から外す
+    const keep = ds.filter((d) => Math.abs(wrapYaw(d * 180 / Math.PI - m)) <= 30);
+    if (keep.length >= 2 && keep.length < ds.length) m = mean(keep);
+  }
+  return wrapYaw(m);
 }
 
 // ---------------------------------------------------------------- 平面図（tour.plan・photos[].pos）
@@ -315,6 +321,132 @@ export function planLines(tour, mode, ids) {
 }
 /** 扇の向き：いま見ている向き（yaw）から、その写真の「地図の上」の向き（north）を引く。north が分からなければ null */
 export const fanBearing = (viewYaw, north) => (typeof north === 'number' && isFinite(north) ? wrapYaw(viewYaw - north) : null);
+
+// ---------------------------------------------------------------- 数値を打って直す（範囲）
+/** 打てる数の範囲。yaw は -180〜180（外は丸める）、pitch は -90〜90、fov は 30〜120、地図の位置は 0〜1 */
+export const NUM_RANGE = { yaw: [-180, 180], pitch: [-90, 90], fov: [30, 120], pos: [0, 1] };
+/** 打った数を、範囲に直して返す。{ value, fixed（直したか） }。数でなければ null。yaw・pitch は小数1けた、fov は整数、pos は小数3けた */
+export function fixNum(kind, raw) {
+  if (typeof raw !== 'number' || !isFinite(raw) || !NUM_RANGE[kind]) return null;
+  const [lo, hi] = NUM_RANGE[kind];
+  if (kind === 'yaw') return { value: raw === -180 ? -180 : wrapYaw(raw), fixed: raw < lo || raw > hi };
+  const v = Math.max(lo, Math.min(hi, raw));
+  const k = kind === 'pos' ? 1000 : (kind === 'fov' ? 1 : 10);
+  return { value: Math.round(v * k) / k, fixed: v !== raw };
+}
+
+// ---------------------------------------------------------------- 写真1枚ぶんの設定（コピー・貼りつけ）
+export const PHOTO_FORMAT = 'fudooka-vr-streetview-photo';
+export const PHOTO_VERSION = 1;
+/** 写真1枚ぶんの設定（JSON にできる形）。index は 1 から数えた番号。1枚目は view のかわりに initialView。無いものは null。見つからなければ null */
+export function photoSettings(doc, assetId) {
+  const t = doc.tour, i = (t.photos || []).findIndex((p) => p.assetId === assetId);
+  if (i < 0) return null;
+  const p = t.photos[i];
+  const out = { format: PHOTO_FORMAT, version: PHOTO_VERSION, index: i + 1, assetId, name: p.name || '', pos: posOf(p) };
+  if (i === 0) out.initialView = isView(t.initialView) ? clone(t.initialView) : null;
+  else out.view = isView(p.view) ? clone(p.view) : null;
+  out.north = northNum(p);
+  out.links = (t.links || []).filter((l) => isObj(l) && l.from === assetId).map(clone);
+  return out;
+}
+
+/**
+ * 写真1枚ぶんの設定（photoSettings の形）を、同じ assetId の写真に書く。他の写真は変えない。
+ * 書いていない欄は、いまのまま。null と書いた欄は「無し」にする。
+ * 戻り値：{ ok: true, index, notes: [..] } か { ok: false, message }（直す前に全部確かめるので、失敗したときは何も変わらない）
+ */
+export function applyPhotoSettings(doc, input) {
+  let o = input;
+  if (typeof o === 'string') {
+    try { o = JSON.parse(o); } catch (_) { return { ok: false, message: '文字が JSON として読みとれません。コピーした文字が途中で切れていないか、確かめてね。' }; }
+  }
+  const bad = (message) => ({ ok: false, message });
+  if (!isObj(o)) return bad('JSON の形が違います。{ から } までの1つのかたまりを貼りつけてね。');
+  if (o.format === SV_FORMAT) return bad('これは「全部のデータ」です。写真1枚ぶんではありません。はじめの画面の「続きから（ファイルを選ぶ）」で開いてね。');
+  if (o.format !== PHOTO_FORMAT) return bad(`写真1枚ぶんの設定ではありません（format が「${PHOTO_FORMAT}」ではありません）。「この写真の設定をコピー」で出した文字を貼りつけてね。`);
+  if (typeof o.version === 'number' && o.version > PHOTO_VERSION) return bad('新しい版で作られた設定です。このツールでは読みこめません。');
+  if (typeof o.assetId !== 'string' || !o.assetId) return bad('assetId（どの写真の設定か）が書かれていません。');
+  const t = doc.tour, photos = t.photos || [];
+  const i = photos.findIndex((p) => p.assetId === o.assetId);
+  if (i < 0) return bad(`いま開いているデータに、assetId「${o.assetId}」の写真がありません。この写真を入れてから、もう一度貼りつけてね。`);
+  const ph = photos[i];
+  // yaw：-360〜360 の値は、そのまま使う（コピーしたものを貼って、数が書きかわらないように。向きは同じ）。それより外は -180〜180 に直す
+  const yawKeep = (y) => (y >= -360 && y <= 360 ? Math.round(y * 10) / 10 : wrapYaw(y));
+  const nums = (label, v, kinds) => {   // { yaw, pitch, fov } を直して返す。形が悪ければ文字（エラー）
+    if (!isObj(v) || !isView(v)) return `${label} は { "yaw": 数, "pitch": 数, "fov": 数 } の形で書いてね。`;
+    const r = { yaw: yawKeep(v.yaw), pitch: fixNum('pitch', v.pitch).value };
+    if (kinds === 'view') r.fov = v.fov == null ? 75 : (fixNum('fov', v.fov) || { value: 75 }).value;
+    else if (typeof v.how === 'string') r.how = v.how;
+    return r;
+  };
+  const notes = [];
+  const plan = {};   // 書くものをためておいて、全部確かめたあとで書く
+  if ('name' in o) { if (typeof o.name !== 'string') return bad('name は文字で書いてね。'); plan.name = o.name.trim().slice(0, NAME_MAX); }
+  if ('pos' in o) {
+    if (o.pos === null) plan.pos = null;
+    else if (isObj(o.pos) && typeof o.pos.x === 'number' && typeof o.pos.y === 'number' && isFinite(o.pos.x + o.pos.y)) plan.pos = { x: fixNum('pos', o.pos.x).value, y: fixNum('pos', o.pos.y).value };
+    else return bad('pos は { "x": 0〜1の数, "y": 0〜1の数 } の形で書いてね。');
+  }
+  const viewKey = i === 0 ? 'initialView' : 'view';
+  const given = viewKey in o ? viewKey : (('initialView' in o) ? 'initialView' : ('view' in o ? 'view' : null));
+  if (given) {
+    if (o[given] === null) plan.view = null;
+    else { const r = nums(given, o[given], 'view'); if (typeof r === 'string') return bad(r); plan.view = r; }
+    if (given !== viewKey) notes.push(`${given} を ${viewKey} として読みこみました`);
+  }
+  if ('north' in o) {
+    if (o.north === null) plan.north = null;
+    else if (typeof o.north === 'number' && isFinite(o.north)) plan.north = wrapYaw(o.north);
+    else return bad('north は数（または null）で書いてね。');
+  }
+  if ('links' in o) {
+    if (!Array.isArray(o.links)) return bad('links は、矢印の並び（[ ... ]）で書いてね。');
+    const ids = new Set(photos.map((p) => p.assetId));
+    const seen = new Set();
+    plan.links = [];
+    for (const [k, l] of o.links.entries()) {
+      if (!isObj(l) || typeof l.to !== 'string' || typeof l.yaw !== 'number' || typeof l.pitch !== 'number' || !isFinite(l.yaw + l.pitch)) return bad(`links の ${k + 1} つ目に、to・yaw・pitch がそろっていません。`);
+      if (l.from != null && l.from !== o.assetId) return bad(`links の ${k + 1} つ目の from が、assetId と違います。この写真から出る矢印だけを書いてね。`);
+      if (!ids.has(l.to)) { notes.push(`行き先「${l.to}」の写真が無いので、その矢印は読みこみませんでした`); continue; }
+      if (l.to === o.assetId || seen.has(l.to)) { notes.push(`行き先「${l.to}」が重なっているので、その矢印は読みこみませんでした`); continue; }
+      seen.add(l.to);
+      const c = clone(l);
+      c.from = o.assetId; c.yaw = yawKeep(l.yaw); c.pitch = fixNum('pitch', l.pitch).value;
+      if ('arrive' in l) {
+        if (l.arrive === null) delete c.arrive;
+        else { const r = nums(`links の ${k + 1} つ目の arrive`, l.arrive, 'arrive'); if (typeof r === 'string') return bad(r); c.arrive = { ...clone(l.arrive), ...r }; }
+      }
+      plan.links.push(c);
+    }
+  }
+  // ---- ここまで失敗が無ければ、書く
+  if ('name' in plan) ph.name = plan.name;
+  if ('pos' in plan) { if (plan.pos) ph.pos = plan.pos; else delete ph.pos; }
+  if ('view' in plan) {
+    if (i === 0) { if (plan.view) t.initialView = plan.view; else t.initialView = clone(DEFAULT_VIEW); delete ph.view; }
+    else if (plan.view) ph.view = plan.view; else delete ph.view;
+  }
+  if ('north' in plan) { if (plan.north != null) ph.north = plan.north; else delete ph.north; }
+  if ('links' in plan) {
+    const all = t.links;
+    // 前の矢印があった場所に、同じ行き先の新しい矢印を入れる（並びは変えない）。新しい行き先の矢印は、この写真の最後の矢印のあとへ
+    const own = (l) => isObj(l) && l.from === o.assetId;
+    const byTo = new Map(plan.links.map((l) => [l.to, l]));
+    const used = new Set();
+    const out = [];
+    let last = -1;
+    for (const l of all) {
+      if (!own(l)) { out.push(l); continue; }
+      const nl = byTo.get(l.to);
+      if (nl && !used.has(l.to)) { used.add(l.to); out.push(nl); last = out.length - 1; }   // 同じ行き先がもう一度あれば捨てる
+    }
+    out.splice(last >= 0 ? last + 1 : out.length, 0, ...plan.links.filter((l) => !used.has(l.to)));
+    all.splice(0, all.length, ...out);
+    refreshForwardArrives(t);
+  }
+  return { ok: true, index: i + 1, notes };
+}
 
 // ---------------------------------------------------------------- 写真の並び
 /** 写真を from 番目から to 番目へ動かす（0 始まり）。動かしたら true。1枚目が変わるときは、最初の向きもいっしょに入れかえる */

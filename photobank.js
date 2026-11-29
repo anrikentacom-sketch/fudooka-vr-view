@@ -63,7 +63,7 @@ export const practiceSamples = () => PANO_SAMPLES.filter((s) => s.group === PRAC
  * 教科研究棟3階・メディア棟3階・HR棟3階は、学校の教室配置図から描き直した図（内線番号なし）。鳥瞰イラストは斜めの絵なので、距離と向きは正確ではない。
  */
 export const PLAN_SAMPLES = [
-  { src: 'samples/plans/kyoka-3f.png', name: '教科研究棟3階（描き直した図）', kind: 'floor', width: 3200, height: 1040 },
+  { src: 'samples/plans/school-top.png', name: '校舎の略図（生徒作品の3Dを真上から）', note: 'おすすめ（3階の廊下の見本に合う）', kind: 'floor', width: 1680, height: 1880 },
   { src: 'samples/floor-campus.jpg', name: '校舎の鳥瞰イラスト', kind: 'bird', width: 1630, height: 742 },
 ];
 /** 見本の平面図の assetId（samples/plans/kyoka-3f.png → a-plan-kyoka-3f。samples/floor-campus.jpg → a-plan-floor-campus） */

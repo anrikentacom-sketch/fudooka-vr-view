@@ -353,3 +353,63 @@ body.plan-on .st-toast { top: calc(184px + env(safe-area-inset-top)); }   /* ①
   .pl-grid { grid-template-columns: repeat(2, 1fr); }
   #pl-choose { max-width: none; }
 }
+.pl-note { color: var(--primary); font-weight: 800; }
+
+/* ---- 数値を打つ欄・向きの帯（いまの向き） ---- */
+.numf { display: inline-flex; flex-direction: column; gap: 2px; font-size: 13px; font-weight: 700; }
+.numf-lbl { line-height: 1.2; }
+.num-in { width: 92px; min-height: 44px; padding: 4px 8px; font: 700 17px/1.2 system-ui, sans-serif; text-align: right; color: var(--text); background: var(--panel); border: 2px solid var(--line); border-radius: 8px; }
+.num-fix { max-width: 150px; font-size: 12px; font-weight: 700; color: var(--accent); }
+.num-fix[hidden] { display: none; }
+.nums { position: absolute; left: 8px; bottom: 8px; z-index: 4; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; max-width: calc(100% - 16px); padding: 6px 8px; border-radius: 10px; background: rgba(0, 0, 0, .8); color: #fff; }
+.nums[hidden], .nums-body[hidden] { display: none; }
+.nums.off { padding: 0; background: none; }
+.nums-body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; }
+.nums-title { align-self: center; font-size: 14px; font-weight: 800; }
+.nums .num-in { color: #111; background: #fff; border-color: #fff; }
+.nums .num-fix { color: #ffd23f; }
+.nums-toggle, #dlg-preview .nums-toggle { min-height: 44px; padding: 4px 10px; font-size: 14px; font-weight: 700; color: #111; background: #fff; border-color: #fff; }
+.st-stage:has(.nums:not([hidden])) .st-msg, .pv-stage:has(.nums:not([hidden])) .pv-hint { bottom: 96px; }
+#screen-edit.immersive .nums { display: none; }
+
+/* ---- ① 写真の行：くわしく・設定の一覧 ---- */
+.photo-namerow { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+.photo-namerow .photo-name { flex: 1 1 140px; width: auto; min-width: 0; }
+.photo-namerow .photo-copy { flex: none; min-height: 44px; padding: 4px 10px; font-size: 14px; font-weight: 700; }
+.photo-btns { flex-wrap: wrap; }
+.photo-btns .btn { padding: 8px 8px; font-size: 17px; white-space: nowrap; }   /* 「くわしく」を足しても1段に入るよう、少しだけ小さく */
+.photo-btns .btn.danger, .photo-btns .photo-more { font-size: 15px; font-weight: 700; }
+.photo-card.open { grid-template-areas: "grip head thumb main" "grip head thumb btns" "detail detail detail detail"; }
+.photo-detail { grid-area: detail; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 4px 2px; border-top: 2px solid var(--line); }
+.detail-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.detail-table th, .detail-table td { padding: 4px 6px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.detail-table th[scope="row"] { width: 26%; font-weight: 700; }
+.detail-table th[scope="col"] { font-size: 13px; font-weight: 700; color: var(--muted); }
+.detail-table td.dt-cells > * { margin: 2px 8px 2px 0; vertical-align: bottom; }
+.detail-table td.dt-cells .btn { min-height: 44px; padding: 4px 10px; font-size: 14px; }
+.detail-table .btn[hidden] { display: none; }
+.detail-table .num-in { width: 84px; }
+.detail-scroll { overflow-x: auto; }
+.detail-scroll .detail-table { min-width: 560px; }
+.detail-h { margin: 0; font-weight: 800; }
+.detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.detail-actions .btn { min-height: 44px; }
+
+/* ---- ② 矢印の数値・この写真の設定をコピー・① 地図の位置 ---- */
+.st-nums-row { align-items: flex-end !important; gap: 8px 20px !important; }
+.st-numgrp { display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; }
+.st-arrows-row .st-copyphoto { margin-left: auto; min-height: 44px; }
+.st-plan-pos { display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; }
+.st-plan-pos[hidden] { display: none; }
+
+/* ---- ④ 写真ごとにコピー・貼りつけ ---- */
+.st-photocopy { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; }
+.st-photocopy[hidden] { display: none; }
+.st-photocopy-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.st-photocopy-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--line); }
+.st-photocopy-row .btn { min-height: 44px; min-width: 96px; }
+#s4-paste { align-self: flex-start; min-height: 44px; }
+#dlg-paste { width: min(640px, 96vw); padding: 16px; }
+#dlg-paste .jx-text { width: 100%; box-sizing: border-box; }
+.paste-msg { margin: 8px 0 0; }
+.paste-msg[hidden] { display: none; }

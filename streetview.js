@@ -4,7 +4,8 @@
 // 設計：結果/ストリートビュー_UX設計.md
 import { SV_FORMAT, SV_VERSION, newSvDoc, acceptSvDoc, checkSvDoc, isNewerVersion, pruneAssets, metaOf, uid, nowIso, linkValid, arrowsFrom, defaultLabel, relabelAuto, pickDest, putLink, putBackLink, movePhoto, removePhoto, wrapYaw, clampPitch,
   arriveOf, arriveHow, forwardArrive, refreshForwardArrives, photoViewOf, hasPhotoView, setPhotoView, replacePhoto, inspectTour,
-  planOf, posOf, setPos, planProgress, nextUnplaced, planLines, northOf, fanBearing } from './svcore.js';
+  planOf, posOf, setPos, planProgress, nextUnplaced, planLines, northOf, fanBearing,
+  fixNum, photoSettings, applyPhotoSettings } from './svcore.js';
 import { PANO_SAMPLES, PLAN_SAMPLES, COURSES, courseItems, courseComplete, courseStopOf, practiceSamples, sampleAssetId, planAssetId } from './photobank.js';
 import { importImageFile } from './imageimport.js';
 import { createPanoUi } from './panoui.js';
@@ -42,7 +43,7 @@ const STEP1_LEAD = 'この順番で歩きます。順番を変えたいときは
 // ============================================================
 let doc = null;                  // いま作っている文書（fudooka-vr-streetview）
 // s1mode：①の見せ方（'list' 一覧／'plan' 地図に置く）。minimap：③のミニマップ（'show'／'hidden'）。planLines：地図の線（'order' 番号の順／'arrows' 矢印のつながり）。planCoached：「撮った場所をタップ」の案内を出したか
-const defaultUi = () => ({ step: 1, index: 0, back: true, coached: false, walked: false, exported: false, s1mode: 'list', minimap: 'show', planLines: 'order', planCoached: false });
+const defaultUi = () => ({ step: 1, index: 0, back: true, coached: false, walked: false, exported: false, s1mode: 'list', minimap: 'show', planLines: 'order', planCoached: false, nums: 'show' });   // nums：向きの数値の帯（'show'／'hidden'）
 let ui = defaultUi();            // この iPad に覚えておく画面の状態（自動保存の 'ui'）
 let walkMode = false;            // 見本を歩くだけ（つくる機能なし・自動保存なし）
 let walkFromStart = false;       // はじめの画面のボタンから入った（URL の ?walk=sample ではない）
@@ -257,9 +258,10 @@ function jsonText(heavy) {
 function jxShowText() {
   const view = $('#jx-view'), ta = $('#jx-text');
   const heavy = $('#jx-heavy').checked;
-  const s = jsonText(heavy);
+  const s = jxPhoto ? jxPhoto.text : jsonText(heavy);   // 写真1枚ぶんのコピーに失敗したときは、その文字を出す
   ta.value = s;
-  $('#jx-size small').textContent = `${heavy ? '写真も入れた版' : '写真は入れない版（配置と矢印だけ）'}：約 ${s.length >= 1048576 ? (s.length / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(s.length / 1024)) + ' KB'}`;
+  $('#jx-size small').textContent = jxPhoto ? `${jxPhoto.i + 1}枚目の設定だけ（写真1枚ぶん）：約 ${Math.max(1, Math.round(s.length / 1024))} KB`
+    : `${heavy ? '写真も入れた版' : '写真は入れない版（配置と矢印だけ）'}：約 ${s.length >= 1048576 ? (s.length / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(s.length / 1024)) + ' KB'}`;
   view.hidden = false;
   $('#jx-show').setAttribute('aria-expanded', 'true');
   return s;
@@ -268,6 +270,8 @@ function jxSelectAll() { const ta = $('#jx-text'); ta.focus(); ta.select(); ta.s
 function jxMsg(t) { const m = $('#jx-msg'); m.textContent = t; m.hidden = !t; }
 async function jxCopy() {
   if (!doc) return;
+  jxPhoto = null;   // 「全部をコピー」は、いつも全部
+  if (!$('#jx-view').hidden) jxShowText();
   const s = jsonText($('#jx-heavy').checked);
   try {
     await navigator.clipboard.writeText(s);
@@ -280,10 +284,11 @@ async function jxCopy() {
 function wireJx() {
   $('#jx-copy').onclick = jxCopy;
   $('#jx-show').onclick = () => {
-    if (!$('#jx-view').hidden) { $('#jx-view').hidden = true; $('#jx-show').setAttribute('aria-expanded', 'false'); return; }
+    if (!$('#jx-view').hidden) { $('#jx-view').hidden = true; $('#jx-show').setAttribute('aria-expanded', 'false'); jxPhoto = null; return; }
+    jxPhoto = null;
     jxShowText(); jxSelectAll();
   };
-  $('#jx-heavy').onchange = () => { jxShowText(); jxSelectAll(); };
+  $('#jx-heavy').onchange = () => { jxPhoto = null; jxShowText(); jxSelectAll(); };
   $('#jx-text').addEventListener('click', jxSelectAll);
   $('#jx-text').addEventListener('focus', () => $('#jx-text').select());
 }
@@ -366,6 +371,239 @@ function askText(title, note, value, okLabel, extras = []) {
   });
 }
 
+// ============================================================
+// 数値の表示と、打って直す（向き yaw・pitch・fov／矢印／地図の位置／北合わせ）
+// ============================================================
+const NUM_LABEL = { yaw: '左右の向き（yaw）', pitch: '上下の向き（pitch）', fov: 'ひろがり（fov）', x: '横の位置（x）', y: '縦の位置（y）', north: '北合わせ（north）' };
+const NUM_KIND = { yaw: 'yaw', pitch: 'pitch', fov: 'fov', x: 'pos', y: 'pos', north: 'yaw' };
+const RANGE_TEXT = { yaw: '−180〜180', pitch: '−90〜90', fov: '30〜120', pos: '0〜1' };
+
+/** 数を打つ欄（number）。打ち終わったら（change）範囲に直して欄に入れ、直したときは「範囲に直しました」を3.5秒出し、onCommit(値) を呼ぶ。
+ *  node.set(値) で外から値を入れる（打っている最中の欄は書きかえない） */
+function numField({ name, label, aria, placeholder = '', onCommit, bare = false }) {
+  const kind = NUM_KIND[name];
+  // inputmode は付けない：iPad の「小数用」キーパッドにはマイナス（−）が無く、向きの負の数が打てなくなるため
+  const input = el('input', { type: 'number', step: 'any', class: 'num-in', 'data-num': name, 'aria-label': aria || label || NUM_LABEL[name], placeholder, autocomplete: 'off' });
+  const note = el('small', { class: 'num-fix', role: 'status', hidden: true });
+  const node = el('label', { class: 'numf' + (bare ? ' bare' : '') }, bare ? null : el('span', { class: 'numf-lbl' }, label || NUM_LABEL[name]), input, note);
+  let cur = null, t = null;
+  const say = (text) => { note.textContent = text; note.hidden = false; clearTimeout(t); t = setTimeout(() => { note.hidden = true; }, 3500); };
+  node.set = (v) => {
+    cur = (typeof v === 'number' && isFinite(v)) ? v : null;
+    if (document.activeElement === input) return;
+    input.value = cur == null ? '' : String(cur);
+  };
+  input.addEventListener('change', () => {
+    const r = fixNum(kind, input.valueAsNumber);   // 空・文字だと NaN → もとの値にもどす
+    if (!r) { input.value = cur == null ? '' : String(cur); return; }
+    input.value = String(r.value); cur = r.value;
+    if (r.fixed) say(`範囲に直しました（${RANGE_TEXT[kind]}）`);
+    onCommit(r.value, say);
+  });
+  node.say = say; node.input = input;
+  return node;
+}
+
+// ---- 向きの帯（いまの向き yaw・pitch・fov）：②③の写真の左下と、①の拡大の窓。回すとすぐ変わる。打つと、その向きを向く ----
+const huds = [];
+function buildHud(box, getViewer, isOpen) {
+  const apply = (k) => (v) => {
+    const vw = getViewer();
+    if (!vw || !vw.running) return;
+    vw.setView({ ...vw.getView(), [k]: v });
+  };
+  const f = {
+    yaw: numField({ name: 'yaw', aria: 'いまの左右の向き（yaw）', onCommit: apply('yaw') }),
+    pitch: numField({ name: 'pitch', aria: 'いまの上下の向き（pitch）', onCommit: apply('pitch') }),
+    fov: numField({ name: 'fov', aria: 'いまのひろがり（fov）', onCommit: apply('fov') }),
+  };
+  const body = el('div', { class: 'nums-body' }, el('span', { class: 'nums-title' }, 'いまの向き'), f.yaw, f.pitch, f.fov);
+  const toggle = el('button', { class: 'btn nums-toggle', type: 'button', 'aria-expanded': 'true' }, '数値をかくす');
+  toggle.onclick = () => { ui.nums = ui.nums === 'hidden' ? 'show' : 'hidden'; saveUi(); renderHuds(); };
+  box.replaceChildren(body, toggle);
+  huds.push({ box, body, toggle, f, getViewer, isOpen });
+}
+function renderHuds() {
+  for (const h of huds) {
+    const vw = h.getViewer();
+    const open = SV_EDIT && !!doc && h.isOpen() && !!vw && vw.running;
+    h.box.hidden = !open;
+    if (!open) continue;
+    const off = ui.nums === 'hidden';
+    h.box.classList.toggle('off', off);
+    h.body.hidden = off;
+    h.toggle.textContent = off ? '数値を出す' : '数値をかくす';
+    h.toggle.setAttribute('aria-expanded', String(!off));
+    if (off) continue;
+    const v = vw.getView();
+    h.f.yaw.set(wrapYaw(v.yaw)); h.f.pitch.set(v.pitch); h.f.fov.set(v.fov);
+  }
+}
+function initHuds() {
+  if (!SV_EDIT) return;   // 体験用ページは、見るだけなので数値は出さない
+  buildHud($('#nums-stage'), () => viewer, () => !$('#view-panel').hidden && ui.step >= 2 && ui.step <= 3);
+  buildHud($('#nums-pv'), () => previewViewer, () => $('#dlg-preview').open);
+  setInterval(renderHuds, 100);
+}
+
+// ---- 写真1枚ぶんの設定：コピー・貼りつけ ----
+let jxPhoto = null;   // 「文字で見る」に出している、写真1枚ぶんの設定（コピーできなかったとき）
+const saySmart = (text, undo) => { if ($('#dlg-preview').open) previewNote(text, undo); else toast(text, undo ? { undo } : {}); };
+async function copyPhoto(i) {
+  const p = photos()[i];
+  if (!doc || !p) return;
+  const text = JSON.stringify(photoSettings(doc, p.assetId), null, 1);
+  try {
+    await navigator.clipboard.writeText(text);
+    saySmart(`${i + 1}枚目の設定をコピーしました`);
+  } catch (_) {   // コピーが止められた：④の「文字で見る」の欄に出す
+    closePreview();
+    showStep(4);
+    jxPhoto = { text, i };
+    jxShowText(); jxSelectAll();
+    jxMsg(`${i + 1}枚目の設定をコピーできませんでした。下の文字を長押ししてコピーしてね`);
+    $('#jx-view').scrollIntoView({ block: 'nearest' });
+  }
+}
+function copyCurrentPhoto() {
+  if (!viewer || !viewer.running) return;
+  const k = photos().findIndex((p) => p.assetId === usableIds()[viewer.index]);
+  if (k >= 0) copyPhoto(k);
+}
+function openPaste() {
+  if (!doc) return;
+  $('#paste-text').value = ''; $('#paste-msg').hidden = true;
+  $('#dlg-paste').showModal();
+  $('#paste-text').focus();
+}
+function doPaste() {
+  const snap = snapTour();
+  const r = applyPhotoSettings(doc, $('#paste-text').value);
+  if (!r.ok) { const m = $('#paste-msg'); m.textContent = r.message; m.hidden = false; return; }
+  $('#dlg-paste').close();
+  changed('paste');
+  if (ui.step === 4) renderStep4(); else renderStep1();
+  toast(`${r.index}枚目の設定を読みこみました。${r.notes.length ? r.notes.join('。') + '。' : ''}`, { ms: 6000, undo: () => { restoreTour(snap); changed(); if (ui.step === 4) renderStep4(); else renderStep1(); } });
+}
+function bindPaste() {
+  $('#s4-paste').onclick = openPaste;
+  $('#paste-cancel').onclick = () => $('#dlg-paste').close();
+  $('#paste-ok').onclick = doPaste;
+  $('#paste-clip').onclick = async () => {
+    try { $('#paste-text').value = await navigator.clipboard.readText(); $('#paste-msg').hidden = true; }
+    catch (_) { const m = $('#paste-msg'); m.textContent = '自動では貼りつけられませんでした。上の欄を長押しして「ペースト」してね。'; m.hidden = false; }
+  };
+}
+
+// ---- ① 写真の行の「くわしく」：その写真の設定の一覧（打って直せる） ----
+const openDetail = new Set();   // 「くわしく ▲」で開いている写真（assetId）
+const HOW_TEXT = { keep: 'そのまま', forward: '進む向き', pick: 'えらんだ向き' };
+function photoDetail(p, i) {
+  const id = p.assetId;
+  const first = i === 0;
+  const upd = [];   // 打ったあと、表の全部の欄を最新の値にそろえる
+  const reg = (node, fn) => { upd.push(() => node.set(fn())); return node; };
+  const done = (key) => { changed(key); upd.forEach((u) => u()); };
+  const noOf = (to) => photos().findIndex((x) => x.assetId === to) + 1;
+
+  // 最初の向き
+  const viewNow = () => photoViewOf(doc.tour, id);
+  const vf = (k, ph) => reg(numField({ name: k, aria: `${i + 1}枚目の最初の${NUM_LABEL[k]}`, placeholder: ph,
+    onCommit: (v) => { const c = viewNow() || { yaw: 0, pitch: 0, fov: 75 }; setPhotoView(doc.tour, id, { ...c, [k]: v }); done('v:' + id); } }), () => (viewNow() ? viewNow()[k] : null));
+  const clearView = el('button', { class: 'btn', type: 'button', onclick: () => { delete p.view; done(); }, hidden: first }, '最初の向きを消す');
+  const posNow = () => posOf(p);
+  const pf = (k) => reg(numField({ name: k, aria: `${i + 1}枚目の地図の${NUM_LABEL[k]}`, placeholder: '未設定',
+    onCommit: (v, say) => { const q = posNow(); const n = q || { x: 0.5, y: 0.5 }; n[k] = v; setPos(doc.tour, id, n.x, n.y); if (!q) say('もう一方は 0.5 にしました'); done('pos:' + id); } }), () => (posNow() ? posNow()[k] : null));
+  const unplace = el('button', { class: 'btn', type: 'button', onclick: () => { delete p.pos; done(); } }, '地図からはずす');
+  const nf = reg(numField({ name: 'north', aria: `${i + 1}枚目の北合わせ（north）`, placeholder: '未設定',
+    onCommit: (v) => { p.north = v; done('north:' + id); } }), () => (typeof p.north === 'number' ? p.north : null));
+  const clearNorth = el('button', { class: 'btn', type: 'button', onclick: () => { delete p.north; done(); } }, '北合わせを消す');
+  const row = (th, ...cells) => el('tr', {}, el('th', { scope: 'row' }, th), el('td', { class: 'dt-cells' }, ...cells));
+  const t1 = el('table', { class: 'detail-table' },
+    el('tbody', {},
+      row(first ? 'スタートの向き（initialView）' : '最初の向き（view）', vf('yaw'), vf('pitch'), vf('fov', '75'), clearView),
+      row('平面図の位置（0〜1）', pf('x'), pf('y'), unplace),
+      row('北合わせ（north）', nf, clearNorth)));
+  upd.push(() => { clearView.hidden = first || !viewNow(); unplace.hidden = !posNow(); clearNorth.hidden = typeof p.north !== 'number'; });
+
+  // 出ていく矢印
+  const mine = links().filter((l) => linkValid(l) && l.from === id);
+  const rows = mine.map((l) => {
+    const arr = () => arriveOf(l);
+    const lf = (k, aria) => reg(numField({ name: k, bare: true, aria: `${noOf(l.to)}枚目への矢印の${aria}`,
+      onCommit: (v) => { l[k] = v; delete l.recheck; done('l:' + id + l.to); } }), () => l[k]);
+    const af = (k, aria) => reg(numField({ name: k, bare: true, aria: `${noOf(l.to)}枚目に着いたときの${aria}`, placeholder: 'なし',
+      onCommit: (v) => { const a = arr(); l.arrive = { yaw: a ? a.yaw : 0, pitch: a ? a.pitch : 0, [k]: v, how: 'pick' }; delete l.recheck; done('a:' + id + l.to); } }), () => (arr() ? arr()[k] : null));
+    const how = el('td', {}, '');
+    upd.push(() => { how.textContent = HOW_TEXT[arriveHow(l)]; });
+    return el('tr', {},
+      el('th', { scope: 'row' }, `${noOf(l.to)}枚目`, l.label ? el('small', {}, ` ${l.label}`) : null),
+      el('td', {}, lf('yaw', '左右の向き（yaw）')), el('td', {}, lf('pitch', '上下の向き（pitch）')),
+      el('td', {}, af('yaw', '左右の向き（yaw）')), el('td', {}, af('pitch', '上下の向き（pitch）')), how);
+  });
+  const t2 = mine.length ? el('div', { class: 'detail-scroll' }, el('table', { class: 'detail-table links' },
+    el('thead', {}, el('tr', {},
+      el('th', { scope: 'col' }, '行き先'), el('th', { scope: 'col' }, '矢印 左右（yaw）'), el('th', { scope: 'col' }, '矢印 上下（pitch）'),
+      el('th', { scope: 'col' }, '着いたとき 左右（yaw）'), el('th', { scope: 'col' }, '着いたとき 上下（pitch）'), el('th', { scope: 'col' }, '方式'))),
+    el('tbody', {}, ...rows))) : el('p', { class: 'hint' }, 'この写真から出ていく矢印は、まだありません。');
+  upd.forEach((u) => u());
+  return el('div', { class: 'photo-detail' }, t1,
+    el('p', { class: 'detail-h' }, `出ていく矢印（${mine.length}こ）`), t2,
+    el('div', { class: 'detail-actions' },
+      el('button', { class: 'btn', type: 'button', onclick: () => copyPhoto(i) }, 'この写真の設定をコピー'),
+      el('button', { class: 'btn', type: 'button', onclick: openPaste }, '設定を貼りつけて読みこむ…')));
+}
+
+// ---- ② 選んだ矢印の数値（矢印の向き・着いたときの向き） ----
+let arrNums = null;
+function buildArrowNums() {
+  const box = $('#s2-nums');
+  const commit = (fn, key) => {
+    if (!sel || !doc) return;
+    fn(sel); delete sel.recheck;
+    if (viewer) { viewer.setLinks(links()); viewer.setSelected(sel); viewer.setDraggable(sel); }
+    changed(key); updateViewUi();
+  };
+  const arr = () => arriveOf(sel);
+  const mk = (name, label, aria, get, fn, ph = '') => numField({ name, label, aria, placeholder: ph, onCommit: (v) => commit((l) => fn(l, v), 'arrn') });
+  arrNums = {
+    yaw: mk('yaw', '矢印の左右（yaw）', '選んだ矢印の左右の向き（yaw）', null, (l, v) => { l.yaw = v; }),
+    pitch: mk('pitch', '矢印の上下（pitch）', '選んだ矢印の上下の向き（pitch）', null, (l, v) => { l.pitch = v; }),
+    ay: mk('yaw', '着いたとき 左右（yaw）', '着いたときの左右の向き（yaw）', null, (l, v) => { const a = arriveOf(l); l.arrive = { yaw: a ? a.yaw : 0, pitch: a ? a.pitch : 0, how: 'pick', yaw: v }; }, 'そのまま'),
+    ap: mk('pitch', '着いたとき 上下（pitch）', '着いたときの上下の向き（pitch）', null, (l, v) => { const a = arriveOf(l); l.arrive = { yaw: a ? a.yaw : 0, pitch: v, how: 'pick' }; }, 'そのまま'),
+  };
+  const use = el('button', { class: 'btn', type: 'button', onclick: () => {
+    if (!viewer || !viewer.running) return;
+    const v = viewer.getView();
+    commit((l) => { l.yaw = wrapYaw(v.yaw); l.pitch = Math.max(-90, Math.min(90, v.pitch)); }, 'arrn');
+  } }, 'この向きを使う');
+  use.title = '矢印を、いま見えている向きに動かします';
+  use.setAttribute('aria-label', '矢印を、いま見えている向きにする（この向きを使う）');
+  box.replaceChildren(
+    el('span', { class: 'st-numgrp' }, el('span', { class: 'st-arrows-lbl' }, '矢印の数値：'), arrNums.yaw, arrNums.pitch, use),
+    el('span', { class: 'st-numgrp' }, arrNums.ay, arrNums.ap));   // 着いたときの向き（2つを離さない）
+}
+function refreshArrowNums() {
+  if (!arrNums || !sel) return;
+  arrNums.yaw.set(sel.yaw); arrNums.pitch.set(sel.pitch);
+  const a = arriveOf(sel);
+  arrNums.ay.set(a ? a.yaw : null); arrNums.ap.set(a ? a.pitch : null);
+}
+
+// ---- ① 地図に置く画面：選んでいる写真の位置（x・y）を打って直す ----
+let planPosF = null;
+function buildPlanPos() {
+  const box = $('#plan-pos');
+  const commit = (k) => (v) => {
+    const ph = photos().find((p) => p.assetId === planSel), q = ph && posOf(ph);
+    if (!ph || !q) return;
+    setPos(doc.tour, ph.assetId, k === 'x' ? v : q.x, k === 'y' ? v : q.y);
+    changed('pos:' + ph.assetId); renderPlan();
+  };
+  planPosF = { x: numField({ name: 'x', label: '横の位置（x）', aria: '選んだ写真の横の位置（x、0〜1）', onCommit: commit('x') }), y: numField({ name: 'y', label: '縦の位置（y）', aria: '選んだ写真の縦の位置（y、0〜1）', onCommit: commit('y') }) };
+  box.replaceChildren(el('span', { class: 'st-arrows-lbl' }, '地図の位置：'), planPosF.x, planPosF.y);
+}
+
 // ---- サムネイル（取り込んだ大きな写真は、小さくしてから出す：iPad のメモリのため） ----
 const thumbCache = new Map();
 let thumbChain = Promise.resolve();
@@ -436,7 +674,7 @@ async function refreshLocalButton() {
 function openDoc(d, uiState = {}) {
   walkMode = false;
   doc = d;
-  ui = { ...defaultUi(), back: ui.back, coached: ui.coached, planCoached: ui.planCoached, ...uiState };
+  ui = { ...defaultUi(), back: ui.back, coached: ui.coached, planCoached: ui.planCoached, nums: ui.nums, ...uiState };
   sel = null; askedMissingKey = '';
   planSel = null; planMoving = false; planDrag = null; planNote = ''; mmSig = ''; planFitSig = '';
   closeViewer();
@@ -479,7 +717,7 @@ async function startWalk(fromStart) {
     const d = await loadSampleDoc();
     walkMode = true; walkFromStart = !!fromStart;
     doc = d;
-    ui = { ...defaultUi(), back: ui.back, coached: ui.coached, step: 3 };
+    ui = { ...defaultUi(), back: ui.back, coached: ui.coached, nums: ui.nums, step: 3 };
     sel = null;
     closeViewer();
     showScreen('edit');
@@ -500,6 +738,7 @@ function applyMode() {
   $('.st-hist').hidden = walkMode;
   $('#s3-main').hidden = walkMode;
   $('#s3-copy').hidden = !(walkMode && SV_EDIT && !window.__SINGLE_FILE);   // 体験用・1枚版では出さない
+  $('#s3-copyphoto').hidden = walkMode;
 }
 
 async function goHome() {
@@ -734,21 +973,27 @@ function photoCard(p, i, n) {
   if (hasPhotoView(doc.tour, id)) flags.push('向き✓');
   if (typeof p.north === 'number' && isFinite(p.north)) flags.push('北合わせ✓');
   if (p.flags && p.flags.person === true) flags.push('人が写っている');
-  return el('li', { class: 'photo-card' + (url ? '' : ' missing'), 'data-asset-id': id, 'data-index': String(i) },
+  const open = openDetail.has(id);
+  const toggleDetail = () => { if (openDetail.has(id)) openDetail.delete(id); else openDetail.add(id); renderStep1(); };
+  return el('li', { class: 'photo-card' + (url ? '' : ' missing') + (open ? ' open' : ''), 'data-asset-id': id, 'data-index': String(i) },
     el('button', { class: 'photo-grip', type: 'button', 'aria-label': `${i + 1}枚目をつかんで動かす` }, '≡'),
     el('div', { class: 'photo-head' },
       el('span', { class: 'photo-no' }, String(i + 1)),
       i === 0 ? el('span', { class: 'badge' }, 'スタート') : null),
     el('button', { class: 'photo-thumb', type: 'button', disabled: !url, 'aria-label': `${i + 1}枚目を大きく見る`, onclick: () => openPreview(i) }, thumb),
     el('div', { class: 'photo-main' },
-      el('button', { class: 'btn photo-name', type: 'button', disabled: !url, onclick: () => renamePhoto(i) },
-        p.name ? p.name : el('span', { class: 'muted' }, '名前をつける'), ' ✎'),
+      el('div', { class: 'photo-namerow' },   // 名前の右に「この写真の設定をコピー」（行の高さを増やさないため、同じ段に置く）
+        el('button', { class: 'btn photo-name', type: 'button', disabled: !url, onclick: () => renamePhoto(i) },
+          p.name ? p.name : el('span', { class: 'muted' }, '名前をつける'), ' ✎'),
+        el('button', { class: 'btn photo-copy', type: 'button', 'aria-label': `${i + 1}枚目の設定をコピー`, onclick: () => copyPhoto(i) }, 'この写真の設定をコピー')),
       flags.length ? el('span', { class: 'photo-flags' }, flags.join('　')) : null),
     el('div', { class: 'photo-btns' },
       el('button', { class: 'btn', type: 'button', disabled: i === 0 || !url, 'aria-label': `${i + 1}枚目を前へ`, onclick: () => moveBy(i, -1) }, '↑'),
       el('button', { class: 'btn', type: 'button', disabled: i === n - 1 || !url, 'aria-label': `${i + 1}枚目を後ろへ`, onclick: () => moveBy(i, 1) }, '↓'),
       el('button', { class: 'btn', type: 'button', 'aria-label': `${i + 1}枚目を別の写真に差しかえる`, onclick: () => startReplace(i) }, '差しかえ'),
-      el('button', { class: 'btn danger', type: 'button', onclick: () => removeAt(i) }, 'はずす')));
+      el('button', { class: 'btn danger', type: 'button', onclick: () => removeAt(i) }, 'はずす'),
+      el('button', { class: 'btn photo-more', type: 'button', 'aria-expanded': String(open), 'aria-label': `${i + 1}枚目の設定をくわしく見る`, onclick: toggleDetail }, open ? 'くわしく ▲' : 'くわしく ▼')),
+    open ? photoDetail(p, i) : null);
 }
 
 function moveBy(i, d) {
@@ -871,6 +1116,8 @@ function renderPlan() {
   $('#plan-preview').hidden = !(cur && assetUrl(cur.assetId));
   $('#plan-move').hidden = !placedSel;
   $('#plan-unplace').hidden = !placedSel;
+  $('#plan-pos').hidden = !placedSel;
+  if (placedSel && planPosF) { const q = posOf(cur); planPosF.x.set(q.x); planPosF.y.set(q.y); }
   $('#plan-move').textContent = planMoving ? '動かすのをやめる' : 'この場所を動かす';
   $('#plan-move').setAttribute('aria-pressed', String(planMoving));
   $('#plan-coach').hidden = !!ui.planCoached || pr.placed > 0;
@@ -943,7 +1190,7 @@ function openPlanDialog() {
   $('#pl-samples').replaceChildren(...PLAN_SAMPLES.map((s) => el('button', {
     class: 'btn pl-card', type: 'button', 'data-src': s.src, 'aria-current': cur && cur.assetId === planAssetId(s.src) ? 'true' : false,
     onclick: () => choosePlanSample(s),
-  }, el('img', { src: s.src, alt: '', loading: 'lazy' }), s.name)));
+  }, el('img', { src: s.src, alt: '', loading: 'lazy' }), s.name, s.note ? el('small', { class: 'pl-note' }, s.note) : null)));
   $('#pl-samples').previousElementSibling.hidden = PLAN_SAMPLES.length === 0;
   $('#pl-progress').textContent = '';
   $('#pl-remove').hidden = !cur;
@@ -1680,6 +1927,7 @@ function updateViewUi() {
   const i = Math.max(0, Math.min(viewer.index, n - 1));
   const name = photoName(ids[i]);
   updateMinimap();   // ③だけ出る。②・向きをえらぶ中は隠れる
+  renderHuds();
   if (pick) {   // 向きをえらぶ：いま見ているのは、行き先の写真に着いたときの見え方
     $('#s2-counter').textContent = `${i + 1} / ${n} に着いたときの見え方（プレビュー）${name ? `　${name}` : ''}`;
     refreshChrome();
@@ -1750,6 +1998,7 @@ function updateStep2Ui(ids, i) {
     $('#arr-forward').textContent = how === 'forward' ? '進む向き（おすすめ） ✓' : '進む向き（おすすめ）';
     $('#arr-pick').textContent = how === 'pick' ? 'えらんだ向き ✓（えらびなおす）' : '向きをえらぶ…';
     $('#s2-recheck').hidden = sel.recheck !== true;
+    refreshArrowNums();
     const toIdx = ids.indexOf(sel.to);
     $('#s2-dest').replaceChildren(...ids.map((id, j) => {
       if (j === i) return null;   // いまの写真は行き先に出さない
@@ -2122,6 +2371,11 @@ function renderStep4() {
   $('#s4-sum3').hidden = np === 0;
   $('#s4-sum3').textContent = `人が写っている写真が${np}枚あります。公開する前に、見直してね`;
   renderInspect();
+  // 写真ごとにコピー（1枚目〜N枚目、それぞれ「コピー」）
+  $('#s4-photo-list').replaceChildren(...photos().map((p, i) => el('li', { class: 'st-photocopy-row' },
+    el('span', {}, `${i + 1}枚目`, p.name ? el('small', {}, `　${p.name}`) : null),
+    el('button', { class: 'btn', type: 'button', 'aria-label': `${i + 1}枚目の設定をコピー`, onclick: () => copyPhoto(i) }, 'コピー'))));
+  $('#s4-photos').hidden = photos().length === 0;
 }
 
 /** ④の点検：行き止まり・行けない写真・帰りの矢印・名前・着いたときの向き・人が写っている写真。各行に「直しに行く」 */
@@ -2204,7 +2458,7 @@ function bindStart() {
       let u = {};
       try { u = (await idbGet('ui')) || {}; } catch (_) { /* 画面の状態が読めなくても、続きから開ける */ }
       openDoc(d, { step: clampStep(u.step), index: u.index | 0, back: u.back !== false, coached: !!u.coached, walked: !!u.walked, exported: !!u.exported,
-        s1mode: u.s1mode === 'plan' ? 'plan' : 'list', minimap: u.minimap === 'hidden' ? 'hidden' : 'show', planLines: u.planLines === 'arrows' ? 'arrows' : 'order', planCoached: !!u.planCoached });
+        s1mode: u.s1mode === 'plan' ? 'plan' : 'list', minimap: u.minimap === 'hidden' ? 'hidden' : 'show', planLines: u.planLines === 'arrows' ? 'arrows' : 'order', planCoached: !!u.planCoached, nums: u.nums === 'hidden' ? 'hidden' : 'show' });
     } catch (e) {
       $('#start-msg').textContent = '自動保存のデータを開けませんでした。' + (e && e.message ? e.message : '');
     }
@@ -2276,6 +2530,12 @@ function bindEdit() {
   $('#s3-start').onclick = walkToStart;
   $('#s3-fix').onclick = () => { ui.index = curIndex(); showStep(2); };
   $('#s3-setview').onclick = setPhotoViewHere;
+  $('#s3-copyphoto').onclick = copyCurrentPhoto;
+  $('#s2-copyphoto').onclick = copyCurrentPhoto;
+  $('#pv-copyphoto').onclick = () => { const k = photos().findIndex((p) => p.assetId === usableIds()[pvIndex]); if (k >= 0) copyPhoto(k); };
+  buildArrowNums();
+  buildPlanPos();
+  bindPaste();
   $('#s3-prev').onclick = () => walkStep(-1);
   $('#s3-next').onclick = () => walkStep(1);
   $('#s3-auto').onclick = () => { if (autoTimer != null) autoStop(); else autoStart(); };
@@ -2298,6 +2558,15 @@ async function init() {
   });
   bindStart();
   bindEdit();
+  initHuds();
+  // テスト用の窓口：URL に ?debug=1 が付いたときだけ。viewer が実際に向いている向きを読む（ふつうの URL では出さない）
+  if (PARAMS.get('debug') === '1') window.__svDebug = {
+    getView: () => (viewer && viewer.running ? viewer.getView() : null),
+    get index() { return viewer && viewer.running ? viewer.index : -1; },
+    get id() { return viewer && viewer.running ? viewer.ids[viewer.index] : null; },
+    get walkMode() { return walkMode; },
+    get title() { return doc ? doc.title : null; },
+  };
   if (TEST) window.__sv = { doc: () => doc, viewer: () => viewer, ui: () => ui, previewViewer: () => previewViewer, minimap: () => mm, planMap: () => planMap, planSel: () => planSel, pick: () => pick, hist: () => ({ undo: hist.undo.length, redo: hist.redo.length }) };   // 試験のためだけ（ふつうの URL では出さない）
 
   // 1枚版（ひとつの HTML）では、地図ツールのページへのリンクが切れるので出さない
@@ -2313,7 +2582,7 @@ async function init() {
     // 「帰りの矢印」「最初の案内を出したか」は、前に使ったときの状態を引きつぐ
     try {
       const u = AUTOSAVE ? await idbGet('ui') : null;
-      if (u) ui = { ...ui, back: u.back !== false, coached: !!u.coached, planCoached: !!u.planCoached };
+      if (u) ui = { ...ui, back: u.back !== false, coached: !!u.coached, planCoached: !!u.planCoached, nums: u.nums === 'hidden' ? 'hidden' : 'show' };
     } catch (_) { /* 無視 */ }
     showStart();
   }

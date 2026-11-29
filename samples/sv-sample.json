@@ -11,40 +11,40 @@
     "assetId": "a-p089",
     "name": "",
     "pos": {
-     "x": 0.2,
-     "y": 0.538
+     "x": 0.202,
+     "y": 0.417
     }
    },
    {
     "assetId": "a-p091",
     "name": "",
     "pos": {
-     "x": 0.24,
-     "y": 0.538
+     "x": 0.202,
+     "y": 0.332
     }
    },
    {
     "assetId": "a-p092",
     "name": "",
     "pos": {
-     "x": 0.28,
-     "y": 0.538
+     "x": 0.202,
+     "y": 0.238
     }
    },
    {
     "assetId": "a-p093",
     "name": "",
     "pos": {
-     "x": 0.32,
-     "y": 0.538
+     "x": 0.202,
+     "y": 0.149
     }
    },
    {
     "assetId": "a-p094",
     "name": "",
     "pos": {
-     "x": 0.36,
-     "y": 0.538
+     "x": 0.288,
+     "y": 0.102
     },
     "view": {
      "yaw": 182.9,
@@ -56,8 +56,8 @@
     "assetId": "a-p095",
     "name": "",
     "pos": {
-     "x": 0.4,
-     "y": 0.538
+     "x": 0.412,
+     "y": 0.102
     },
     "view": {
      "yaw": 255.4,
@@ -167,8 +167,8 @@
    "fov": 75
   },
   "plan": {
-   "assetId": "a-plan-kyoka-3f",
-   "name": "教科研究棟3階"
+   "assetId": "a-plan-school-top",
+   "name": "校舎の略図"
   }
  },
  "assets": {
@@ -227,6 +227,14 @@
    "width": 3200,
    "height": 1040,
    "src": "samples/plans/kyoka-3f.png"
+  },
+  "a-plan-school-top": {
+   "kind": "image",
+   "mime": "image/png",
+   "name": "school-top.png",
+   "width": 1680,
+   "height": 1880,
+   "src": "samples/plans/school-top.png"
   }
  }
 }

@@ -125,6 +125,8 @@
         </div>
         <div id="plan-act" class="st-plan-act">
           <span id="plan-progress" class="st-plan-progress" role="status"></span>
+          <!-- 選んでいる写真の、地図の位置（0〜1）。打って直せる。JS が作る -->
+          <span id="plan-pos" class="st-plan-pos" role="group" aria-label="選んでいる写真の地図の位置" hidden></span>
           <span class="st-plan-btns">
             <button id="plan-preview" class="btn" type="button">大きく見る</button>
             <button id="plan-move" class="btn" type="button" aria-pressed="false">この場所を動かす</button>
@@ -162,6 +164,8 @@
           <div id="st-frame" class="st-frame" hidden aria-hidden="true"><span>＋</span></div>
           <p id="st-loading" class="pano-loading" role="status" hidden>写真を読みこんでいます…</p>
           <p id="st-msg" class="st-msg" role="status" hidden></p>
+          <!-- いまの向きの数値（左下）。打って直すこともできる。JS が作る -->
+          <div id="nums-stage" class="nums" hidden></div>
           <!-- ③のミニマップ（平面図があるとき）。いまの写真＝だいだいの大きい丸・扇＝いま見ている向き。丸をタップするとその写真へ -->
           <div id="minimap" class="minimap" hidden>
             <div id="mm-stage" class="map-stage mm-stage"></div>
@@ -179,6 +183,7 @@
         <div id="s2-arrows-row" class="st-arrows-row">
           <span class="st-arrows-lbl">この写真の矢印：</span>
           <span id="s2-arrows" class="st-arrows"></span>
+          <button id="s2-copyphoto" class="btn st-copyphoto" type="button">この写真の設定をコピー</button>
         </div>
 
         <!-- ステップ②の下の帯 -->
@@ -198,6 +203,8 @@
               <button id="arr-forward" class="btn" type="button" aria-pressed="false">進む向き（おすすめ）</button>
               <button id="arr-pick" class="btn" type="button" aria-pressed="false">向きをえらぶ…</button>
             </div>
+            <!-- 選んだ矢印の数値：矢印の向き・着いたときの向き（JS が作る） -->
+            <div id="s2-nums" class="st-ctl-row st-nums-row" role="group" aria-label="選んだ矢印の数値"></div>
             <p id="s2-recheck" class="st-recheck" hidden>
               <span>写真を差しかえました。この矢印の向きを確かめてね。</span>
               <button id="arr-checked" class="btn" type="button">確かめた</button>
@@ -242,6 +249,7 @@
             <button id="s3-fix" class="btn" type="button">この写真の矢印を直す</button>
             <button id="s3-copy" class="btn" type="button" hidden>この見本をコピーして直す</button>
             <button id="s3-setview" class="btn" type="button" hidden>いまの向きを、この写真の最初の向きにする</button>
+            <button id="s3-copyphoto" class="btn" type="button">この写真の設定をコピー</button>
             <button id="s3-auto" class="btn" type="button" aria-pressed="false">自動で歩く</button>
             <button id="mm-show" class="btn" type="button" hidden>地図を出す</button>
           </div>
@@ -273,11 +281,18 @@
           </div>
           <p class="hint">この iPad の中には、自動で保存されています。ほかの iPad や先生に渡すときは、ファイルにも残してね。</p>
           <p id="s4-warn" class="st-warn" role="status" hidden>ファイルに残していない変更があります</p>
+          <!-- 写真1枚ずつの設定（向き・矢印・地図の位置）を、その写真だけコピー／貼りつけて読みこむ -->
+          <div id="s4-photos" class="st-photocopy" aria-label="写真ごとにコピー">
+            <b>写真ごとにコピー</b>
+            <p class="hint">1枚ぶんの設定（向き・出ていく矢印・地図の位置）だけをコピーできます。</p>
+            <ol id="s4-photo-list" class="st-photocopy-list"></ol>
+            <button id="s4-paste" class="btn" type="button">写真の設定を貼りつけて読みこむ…</button>
+          </div>
           <button id="s4-main" class="btn primary big st-main" type="button">ファイルにも残す（JSON）</button>
-          <p class="hint"><small>ダウンロードできない場所（アーティファクトなど）では、「JSON をコピーする」を使ってね。</small></p>
-          <p id="s4-dl-note" class="hint" role="status" hidden><small>ダウンロードが止められたときは、下の「JSON をコピーする」を使ってね。</small></p>
+          <p class="hint"><small>ダウンロードできない場所（アーティファクトなど）では、「全部をコピー（JSON）」を使ってね。</small></p>
+          <p id="s4-dl-note" class="hint" role="status" hidden><small>ダウンロードが止められたときは、下の「全部をコピー（JSON）」を使ってね。</small></p>
           <div class="jx-box">
-            <button id="jx-copy" class="btn" type="button">JSON をコピーする</button>
+            <button id="jx-copy" class="btn" type="button">全部をコピー（JSON）</button>
             <button id="jx-show" class="btn" type="button" aria-expanded="false">文字で見る（長押しでコピー）</button>
             <p id="jx-msg" class="hint jx-msg" role="status" hidden></p>
             <div id="jx-view" class="jx-view" hidden>
@@ -340,6 +355,7 @@
     <button id="pv-prev" class="btn pv-nav pv-prev" type="button">‹ まえの写真</button>
     <button id="pv-next" class="btn pv-nav pv-next" type="button">つぎの写真 ›</button>
     <p id="pv-hint" class="pv-hint" role="status">指でなぞると見回せます。2本指で大きくできます。</p>
+    <div id="nums-pv" class="nums" hidden></div>
     <p id="pv-error" class="pv-error" role="alert" hidden>写真を読みこめませんでした。『閉じる』を押して、①でこの写真をはずしてね。</p>
     <!-- 向きを合わせる（北合わせ）：写真のまんなかに見えている方向を、地図の上の扇でも合わせる -->
     <div id="pv-map" class="pv-map" hidden>
@@ -357,6 +373,7 @@
     <div class="pv-btns">
       <button id="pv-rename" class="btn" type="button">名前をつける ✎</button>
       <button id="pv-setview" class="btn" type="button">いまの向きを、この写真の最初の向きにする</button>
+      <button id="pv-copyphoto" class="btn" type="button">この写真の設定をコピー</button>
       <button id="pv-north" class="btn" type="button" hidden>向きを合わせる（地図）</button>
       <label class="st-check"><input id="pv-person" type="checkbox"> 人が写っている</label>
     </div>
@@ -377,6 +394,19 @@
     <p class="hint">紙の図は、真上からまっすぐ撮ってね。PDF は、画面に出してスクリーンショットを撮り、その画像を選んでね。</p>
     <p id="pl-progress" class="pl-progress" role="status" aria-live="polite"></p>
     <button id="pl-remove" class="btn" type="button">平面図を使わない（はずす）</button>
+  </div>
+</dialog>
+
+<!-- 写真1枚ぶんの設定を貼りつけて読みこむ窓 -->
+<dialog id="dlg-paste" aria-labelledby="paste-title">
+  <h3 id="paste-title">写真の設定を貼りつけて読みこむ</h3>
+  <p class="hint">「この写真の設定をコピー」でコピーした文字を、下に貼りつけてね。assetId が同じ写真の設定だけが変わります（ほかの写真は変わりません）。</p>
+  <textarea id="paste-text" class="jx-text" rows="8" spellcheck="false" aria-label="写真の設定の文字を貼りつける欄"></textarea>
+  <p id="paste-msg" class="st-warn paste-msg" role="alert" hidden></p>
+  <div class="dlg-actions" style="gap:8px">
+    <button id="paste-clip" class="btn" type="button">クリップボードから貼りつける</button>
+    <button id="paste-cancel" class="btn" type="button">やめる</button>
+    <button id="paste-ok" class="btn primary" type="button">読みこむ</button>
   </div>
 </dialog>
 
