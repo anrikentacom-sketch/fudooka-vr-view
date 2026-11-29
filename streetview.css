@@ -414,3 +414,6 @@ body.plan-on .st-toast { top: calc(184px + env(safe-area-inset-top)); }   /* ①
 #dlg-paste .jx-text { width: 100%; box-sizing: border-box; }
 .paste-msg { margin: 8px 0 0; }
 .paste-msg[hidden] { display: none; }
+
+/* 自動で歩くは使わない（本人 11/30）。JS が hidden を外しても出さない */
+#s3-auto { display: none !important; }

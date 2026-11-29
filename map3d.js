@@ -200,8 +200,9 @@ $('#pano-next').onclick = () => viewer && viewer.go(1).catch(() => {});
 $('#pano-gyro').onclick = () => {
   if (!viewer) return;
   const on = !viewer.gyro;
-  if (on) { const o = $('#overlay-pano'); try { (o.requestFullscreen || o.webkitRequestFullscreen).call(o); } catch (_) { /* iPhone では使えない */ } }
-  viewer.setGyro(on).then((r) => {
+  const gyroP = viewer.setGyro(on);   // 先に傾きの許可（iOS は押した直後でないと出ない）
+  if (on && !(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function')) { const o = $('#overlay-pano'); try { (o.requestFullscreen || o.webkitRequestFullscreen).call(o); } catch (_) { /* 使えない端末 */ } }
+  gyroP.then((r) => {
     $('#pano-gyro').setAttribute('aria-pressed', String(r === 'on')); $('#pano-gyro').textContent = r === 'on' ? '傾きをやめる' : '傾きで見る';
     if (r === 'on') {
       $('#overlay-pano').classList.add('immersive');

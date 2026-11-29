@@ -776,20 +776,20 @@ async function startWalk(fromStart, linkDoc = null) {
 function applyMode() {
   $('#st-tabs').hidden = walkMode;
   $('#st-save').hidden = walkMode;
-  $('#st-home').textContent = (walkMode && !SV_EDIT) ? '← 地図の見本にもどる' : '← はじめの画面';
+  // トップ（index.html）のデモから来たとき（?walk=sample）は、トップへもどる
+  $('#st-home').textContent = (walkMode && (!SV_EDIT || !walkFromStart)) ? '← トップにもどる' : '← はじめの画面';
   $('#s3-fix').hidden = walkMode;
   $('.st-hist').hidden = walkMode;
   $('#s3-main').hidden = walkMode;
-  $('#s3-copy').hidden = !(walkMode && SV_EDIT && !window.__SINGLE_FILE);   // 体験用・1枚版では出さない
+  $('#s3-copy').hidden = !(walkMode && SV_EDIT && !window.__SINGLE_FILE && walkLinkDoc);   // 見本を歩くときは出さない（本人 11/30）。リンクで開いた作品のときだけ
   $('#s3-copy').textContent = walkLinkDoc ? 'このリンクの作品をコピーして直す' : 'この見本をコピーして直す';
-  $('#st-copylink').hidden = !SV_EDIT || !!window.__SINGLE_FILE;   // 体験用・1枚版では、リンクをつくるボタンは出さない
+  $('#st-copylink').hidden = !SV_EDIT || !!window.__SINGLE_FILE || walkMode;   // 体験用・1枚版・見本を歩くときは出さない
   $('#s3-copyphoto').hidden = walkMode;
 }
 
 async function goHome() {
   if (walkMode) {
-    if (!SV_EDIT) { location.href = 'index.html'; return; }
-    if (!walkFromStart) history.replaceState(null, '', location.pathname);   // ?walk=sample を外す
+    if (!SV_EDIT || !walkFromStart) { location.href = 'index.html'; return; }   // トップのデモから来たときはトップへ
     showStart();
     return;
   }

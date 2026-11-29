@@ -598,9 +598,10 @@ function bindPanoButtons() {
     if (!viewer) return;
     // 注意：iOS の許可ダイアログは、ボタンを押した直後に呼ばないと出ない（先に await を置かない）
     const turningOn = !viewer.gyro;
-    // ボタンを押した直後に全画面を頼む（iPad の Safari は、押した直後でないと許可されない）
-    if (turningOn) requestFs($('#overlay-pano'));
+    // 先に傾きの許可をたずねる（iOS は、押した直後でないと許可ダイアログが出ない。全画面を先に頼むと、許可が取れなくなる）
     const p = viewer.setGyro(turningOn);
+    // iPhone・iPad（許可が要る端末）では全画面を頼まない（傾きの許可を優先。没入表示で部品は消える）
+    if (turningOn && !(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function')) requestFs($('#overlay-pano'));
     p.then((r) => {
       setGyroButton(r === 'on');
       if (r === 'on') { enterImmersive(); return; }
@@ -969,8 +970,10 @@ function startView(from) {
   viewFrom = from;
   show('screen-view');
   $('#view-title').textContent = doc.title || '校内案内';
-  $('#view-back').textContent = from === 'edit' ? 'つくる画面にもどる' : 'スタートにもどる';
+  $('#view-back').textContent = from === 'edit' ? 'つくる画面にもどる' : 'トップにもどる';
   { const a = $('#link-sv-walk'); if (a) a.hidden = from !== 'start'; }   // 見本のときだけ、ストリートビューの見本へ行ける
+  // 見本（デモ）を見ているときは、編集・リンクのボタンを出さない（本人の決定 11/30：見本のページに編集機能はいらない）
+  { const isDemo = from === 'start'; const e = $('#view-edit'); if (e) e.hidden = isDemo; const c = $('#view-copylink'); if (c) c.hidden = isDemo; }
   mapView.setImage(assetUrl(floor().imageAssetId));
   mapView.setSpots(floor().spots, null, isReady, isKnown);
   probeFiles();

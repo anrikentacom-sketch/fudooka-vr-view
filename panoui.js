@@ -64,8 +64,11 @@ export function createPanoUi(o) {
     const v = o.getViewer();
     if (!v) return Promise.resolve();
     const turningOn = !v.gyro;
-    if (turningOn) requestFs(o.fsTarget || o.root);   // 押した直後でないと、iPad の Safari は全画面を許可しない
-    return v.setGyro(turningOn).then((r) => {
+    // 先に傾きの許可をたずねる（iOS は、押した直後でないと許可ダイアログが出ない。全画面を先に頼むと許可が取れなくなる）
+    const p = v.setGyro(turningOn);
+    // iPhone・iPad（許可が要る端末）では全画面を頼まない。没入表示で部品は消える
+    if (turningOn && !(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function')) requestFs(o.fsTarget || o.root);
+    return p.then((r) => {
       setGyroButton(r === 'on');
       if (r === 'on') { enter(); return; }
       exitFullscreenSafe();
