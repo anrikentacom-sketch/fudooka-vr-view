@@ -1043,7 +1043,61 @@ function show3dLink() {
   } catch (_) { /* 無視 */ }
 }
 
+
+// ---- スタート画面のスライド（体験してみよう／つくろう1／つくろう2）----
+function setupStartSlides() {
+  const track = $('#slide-track');
+  if (!track) return;
+  const slides = () => [...track.querySelectorAll('.start-slide')].filter((s) => getComputedStyle(s).display !== 'none' && getComputedStyle(s.parentElement).display !== 'none');
+  const tabs = $('#slide-tabs'), dots = $('#slide-dots'), nav = $('#slide-nav');
+  let cur = 0;
+  function build() {
+    const list = slides();
+    tabs.replaceChildren(...list.map((s, i) => el('button', { class: 'slide-tab', type: 'button', onclick: () => go(i) }, s.dataset.tab || String(i + 1))));
+    dots.replaceChildren(...list.map(() => el('span')));
+    const many = list.length > 1;
+    tabs.hidden = !many; nav.hidden = !many;
+    mark();
+  }
+  function mark() {
+    const list = slides();
+    [...tabs.children].forEach((b, i) => b.setAttribute('aria-current', String(i === cur)));
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === cur));
+    $('#slide-prev').disabled = cur <= 0;
+    $('#slide-next').disabled = cur >= list.length - 1;
+  }
+  function go(i) {
+    const list = slides();
+    cur = Math.max(0, Math.min(list.length - 1, i));
+    track.scrollTo({ left: list[cur].offsetLeft - list[0].offsetLeft, behavior: 'smooth' });
+    mark();
+  }
+  let t = null;
+  track.addEventListener('scroll', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const list = slides();
+      const x = track.scrollLeft;
+      let best = 0, bd = Infinity;
+      list.forEach((s, i) => { const d = Math.abs(s.offsetLeft - list[0].offsetLeft - x); if (d < bd) { bd = d; best = i; } });
+      if (best !== cur) { cur = best; mark(); }
+    }, 80);
+  });
+  $('#slide-prev').onclick = () => go(cur - 1);
+  $('#slide-next').onclick = () => go(cur + 1);
+  document.addEventListener('keydown', (e) => {
+    if ($('#screen-start').hidden) return;
+    if (e.key === 'ArrowRight') go(cur + 1); else if (e.key === 'ArrowLeft') go(cur - 1);
+  });
+  window.addEventListener('resize', () => go(cur));
+  build();
+  // ページの最初の表示：#make1 / #make2 で、つくろうのページから
+  const h = location.hash;
+  if (h === '#make1') go(1); else if (h === '#make2') go(2);
+}
+
 function init() {
+  setupStartSlides();
   show3dLink();
   // 端末の空きが少ないとき、ブラウザが自動保存を消さないよう頼む（許可されなくても動く）
   try { if (AUTOSAVE && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (_) { /* 無視 */ }

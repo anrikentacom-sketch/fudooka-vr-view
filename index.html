@@ -21,63 +21,77 @@
 </head>
 <body>
 
-<!-- ============ 画面1：スタート ============ -->
+<!-- ============ 画面1：スタート（スライドの形：体験してみよう／つくろう1／つくろう2） ============ -->
 <main id="screen-start" class="screen">
   <div class="start-wrap">
-    <h1>つなぐマップ360</h1>
-    <p class="lead">360度写真で、学校の中を見てみよう。</p>
+    <header class="start-head">
+      <h1>つなぐマップ360</h1>
+      <nav id="slide-tabs" class="slide-tabs" aria-label="ページを選ぶ"></nav>
+    </header>
 
-    <!-- 上の区画：デモ（体験）。つくった見本を、見るだけ・歩くだけ -->
-    <section id="sec-demo" class="start-sec" aria-labelledby="sec-demo-h">
-      <h2 id="sec-demo-h">デモ（体験してみよう）</h2>
-      <p class="sec-text">できあがった見本を、さわって体験しよう。</p>
-      <div class="demo-list">
-        <button id="btn-sample" class="btn primary big demo-btn" type="button"><span class="demo-no" aria-hidden="true">1</span><span class="demo-label">2D地図から360度（見本）</span></button>
-        <a id="link-sv-sample" class="btn big demo-btn" href="streetview.html?walk=sample"><span class="demo-no" aria-hidden="true">2</span><span class="demo-label">ストリートビューを歩く（見本）</span></a>
-        <a id="link-3d" class="btn big demo-btn" href="map3d.html" hidden><span class="demo-no" aria-hidden="true">3</span><span class="demo-label">3Dマップから360度</span></a>
-      </div>
-    </section>
+    <div id="slide-track" class="slide-track">
+      <!-- スライド1：体験してみよう（見本を見るだけ・歩くだけ） -->
+      <section id="sec-demo" class="start-slide" data-tab="体験してみよう" aria-labelledby="sec-demo-h">
+        <p class="slide-eyebrow">体験してみよう</p>
+        <h2 id="sec-demo-h">3つの見本を、さわってみよう</h2>
+        <div class="demo-list">
+          <button id="btn-sample" class="btn big demo-btn" type="button"><span class="demo-no" aria-hidden="true">1</span><span class="demo-text"><span class="demo-label">地図</span><span class="demo-desc">地図の丸をタップして、その場所を360度で見る</span></span></button>
+          <a id="link-sv-sample" class="btn big demo-btn" href="streetview.html?walk=sample"><span class="demo-no" aria-hidden="true">2</span><span class="demo-text"><span class="demo-label">ストリートビュー</span><span class="demo-desc">写真の中の矢印をタップして、廊下を歩く</span></span></a>
+          <a id="link-3d" class="btn big demo-btn" href="map3d.html" hidden><span class="demo-no" aria-hidden="true">3</span><span class="demo-text"><span class="demo-label">立体地図</span><span class="demo-desc">生徒が作った3Dの校舎から、その場所に入る</span></span></a>
+        </div>
+      </section>
 
-    <!-- 下の区画：やってみよう（つくる）。ボタンの id は変えない -->
-    <section id="sec-make" class="start-sec" aria-labelledby="sec-make-h">
-      <h2 id="sec-make-h">やってみよう（つくろう）</h2>
-      <div class="start-cards">
-        <!-- カード1：地図に360度を置く（今までの地図ツール） -->
-        <section id="card-map" class="start-card" aria-labelledby="card-map-h">
-          <svg class="card-icon" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path class="c1" d="M6 18l16-6 20 6 16-6v34l-16 6-20-6-16 6z"/>
-            <path class="c1" d="M22 12v34M42 18v34"/>
-            <path class="c2" d="M32 8a8 8 0 0 1 8 8c0 7-8 14-8 14s-8-7-8-14a8 8 0 0 1 8-8z" fill="none"/>
-            <circle class="c2" cx="32" cy="16" r="2.5"/>
-          </svg>
-          <h3 id="card-map-h">地図に360度を置く</h3>
-          <p class="card-text">新しくつくる・続きから。校舎の地図に場所の丸を置いて、360度写真をつなぐ。</p>
+      <!-- スライド2・3：つくろう（体験用ページでは #sec-make ごと出さない。ボタンの id は変えない） -->
+      <div id="sec-make" class="slide-group">
+        <section id="card-map" class="start-slide start-card" data-tab="つくろう1" aria-labelledby="card-map-h">
+          <p class="slide-eyebrow">つくろう 1</p>
+          <div class="slide-title-row">
+            <svg class="card-icon" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="c1" d="M6 18l16-6 20 6 16-6v34l-16 6-20-6-16 6z"/>
+              <path class="c1" d="M22 12v34M42 18v34"/>
+              <path class="c2" d="M32 8a8 8 0 0 1 8 8c0 7-8 14-8 14s-8-7-8-14a8 8 0 0 1 8-8z" fill="none"/>
+              <circle class="c2" cx="32" cy="16" r="2.5"/>
+            </svg>
+            <h2 id="card-map-h">地図に360度を置く</h2>
+          </div>
+          <p class="card-text">平面図（地図）を選んで、場所に丸を置き、360度写真や写真をつなぐ。</p>
+          <ol class="slide-steps"><li>平面図を選ぶ</li><li>「＋スポットを置く」で地図をタップ</li><li>「この場所に写真をつなぐ」</li></ol>
           <div class="btn-col">
             <!-- 自動保存があるときだけ出る（app.js が出す）。いちばん上で目立たせる -->
             <div id="local-box" class="local-box" hidden>
               <button id="btn-open-local" class="btn primary big" type="button">続きから（この iPad の自動保存）</button>
               <p id="local-note" class="hint"></p>
             </div>
-            <button id="btn-new" class="btn big">新しくつくる</button>
+            <button id="btn-new" class="btn primary big">新しくつくる</button>
             <button id="btn-open-file" class="btn big">続きから（保存したファイルを選ぶ）</button>
           </div>
         </section>
-        <!-- カード2：ストリートビューをつくる（別のページ streetview.html。続きからは、そのページの最初の画面から） -->
-        <section id="card-sv" class="start-card" aria-labelledby="card-sv-h">
-          <svg class="card-icon" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect class="c1" x="6" y="10" width="52" height="38" rx="6"/>
-            <path class="c1" d="M6 40l14-10 12 8 10-6 16 10"/>
-            <path class="c2" d="M24 58l8-8 8 8"/>
-            <path class="c2" d="M24 52l8-8 8 8"/>
-          </svg>
-          <h3 id="card-sv-h">ストリートビューをつくる</h3>
-          <p class="card-text">新しくつくる・続きから。360度写真を歩く順に並べて、矢印でつなぎ、歩いて見る。</p>
+
+        <section id="card-sv" class="start-slide start-card" data-tab="つくろう2" aria-labelledby="card-sv-h">
+          <p class="slide-eyebrow">つくろう 2</p>
+          <div class="slide-title-row">
+            <svg class="card-icon" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect class="c1" x="6" y="10" width="52" height="38" rx="6"/>
+              <path class="c1" d="M6 40l14-10 12 8 10-6 16 10"/>
+              <path class="c2" d="M24 58l8-8 8 8"/>
+              <path class="c2" d="M24 52l8-8 8 8"/>
+            </svg>
+            <h2 id="card-sv-h">ストリートビューをつくる</h2>
+          </div>
+          <p class="card-text">360度写真を歩く順に並べて、矢印でつなぎ、歩いて見る。</p>
+          <ol class="slide-steps"><li>写真をならべる</li><li>矢印をおく</li><li>歩いてみる・保存する</li></ol>
           <div class="btn-col">
             <a id="link-sv" class="btn primary big" href="streetview.html">ストリートビューをつくる ▶</a>
           </div>
         </section>
       </div>
-    </section>
+    </div>
+
+    <div id="slide-nav" class="slide-nav">
+      <button id="slide-prev" class="btn" type="button">◀ まえのページ</button>
+      <div id="slide-dots" class="slide-dots" aria-hidden="true"></div>
+      <button id="slide-next" class="btn primary" type="button">つぎのページ ▶</button>
+    </div>
     <p id="start-msg" class="msg" role="status"></p>
   </div>
 </main>
