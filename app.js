@@ -1010,6 +1010,8 @@ async function loadSample() {
     if (!res.ok) throw new Error('not ok');
     const d = await acceptDoc(await res.json());
     if (!d) { msg.textContent = ''; return; }
+    // 「体験してみよう」の地図では、ストリートビュー用のスポット（demoHidden）を出さない（本人 11/30。3階の廊下はストリートビューで体験する）
+    (d.floors || []).forEach((f) => { f.spots = (f.spots || []).filter((sp) => !sp.demoHidden); });
     doc = d; selectedId = null; placing = false;
     msg.textContent = '';
     startView('start');

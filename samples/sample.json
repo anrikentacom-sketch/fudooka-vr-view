@@ -128,7 +128,8 @@
               "pitch": 3.2,
               "fov": 75
             }
-          }
+          },
+          "demoHidden": true
         },
         {
           "id": "s2",
