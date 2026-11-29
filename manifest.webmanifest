@@ -1,0 +1,9 @@
+{
+  "name": "つなぐマップ360",
+  "short_name": "つなぐ360",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#10141a",
+  "theme_color": "#0a62c0"
+}

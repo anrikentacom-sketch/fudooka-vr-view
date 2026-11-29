@@ -1,0 +1,225 @@
+{
+  "format": "fudooka-vr-map",
+  "version": 1,
+  "title": "不動岡高校 校内案内（見本・丸の位置は仮）",
+  "author": "見本",
+  "createdAt": "2026-11-29T20:00:00+09:00",
+  "updatedAt": "2026-11-29T20:00:00+09:00",
+  "floors": [
+    {
+      "id": "f1",
+      "name": "校舎全体",
+      "imageAssetId": "a-floor",
+      "spots": [
+        {
+          "id": "s1",
+          "type": "pano360",
+          "label": "3階の廊下（エレベーターから情報室へ）",
+          "x": 0.52,
+          "y": 0.42,
+          "note": "「つぎの写真」を押して、廊下を歩くように進もう。場所は仮。生徒が地図の上で動かしたり、名前をつけ直したりする。",
+          "pano": {
+            "assetId": "a-p087",
+            "series": [
+              "a-p087",
+              "a-p088",
+              "a-p089",
+              "a-p091",
+              "a-p092",
+              "a-p093",
+              "a-p094",
+              "a-p095"
+            ],
+            "initialView": {
+              "yaw": 0,
+              "pitch": 0,
+              "fov": 75
+            }
+          }
+        },
+        {
+          "id": "s2",
+          "type": "pano360",
+          "label": "情報室の中",
+          "x": 0.5,
+          "y": 0.28,
+          "note": "パソコンがたくさんある広い部屋。「つぎの写真」で部屋の中を進めます。場所は仮。生徒が地図の上で動かしたり、名前をつけ直したりする。",
+          "pano": {
+            "assetId": "a-p068",
+            "series": [
+              "a-p068",
+              "a-p071",
+              "a-p073",
+              "a-p076",
+              "a-p077",
+              "a-p080"
+            ],
+            "initialView": {
+              "yaw": 0,
+              "pitch": 0,
+              "fov": 75
+            }
+          }
+        },
+        {
+          "id": "s3",
+          "type": "pano360",
+          "label": "3階の渡り廊下",
+          "x": 0.42,
+          "y": 0.49,
+          "note": "場所は仮。生徒が地図の上で動かしたり、名前をつけ直したりする。",
+          "pano": {
+            "assetId": "a-p083",
+            "series": [
+              "a-p083",
+              "a-p086"
+            ],
+            "initialView": {
+              "yaw": 0,
+              "pitch": 0,
+              "fov": 75
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "assets": {
+    "a-floor": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "floor-campus.jpg",
+      "width": 1630,
+      "height": 742,
+      "src": "samples/floor-campus.jpg"
+    },
+    "a-p068": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-068.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-068.jpg"
+    },
+    "a-p071": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-071.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-071.jpg"
+    },
+    "a-p073": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-073.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-073.jpg"
+    },
+    "a-p076": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-076.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-076.jpg"
+    },
+    "a-p077": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-077.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-077.jpg"
+    },
+    "a-p080": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-080.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-080.jpg"
+    },
+    "a-p083": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-083.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-083.jpg"
+    },
+    "a-p086": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-086.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-086.jpg"
+    },
+    "a-p087": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-087.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-087.jpg"
+    },
+    "a-p088": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-088.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-088.jpg"
+    },
+    "a-p089": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-089.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-089.jpg"
+    },
+    "a-p091": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-091.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-091.jpg"
+    },
+    "a-p092": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-092.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-092.jpg"
+    },
+    "a-p093": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-093.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-093.jpg"
+    },
+    "a-p094": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-094.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-094.jpg"
+    },
+    "a-p095": {
+      "kind": "image",
+      "mime": "image/jpeg",
+      "name": "pano-095.jpg",
+      "width": 2048,
+      "height": 1024,
+      "src": "samples/pano/pano-095.jpg"
+    }
+  }
+}

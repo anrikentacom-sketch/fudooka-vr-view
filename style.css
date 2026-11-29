@@ -1,0 +1,220 @@
+/* つなぐマップ360：見た目。明るい画面・暗い画面の両方で読める色にしている */
+:root {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --text: #1c2430;
+  --muted: #4a566a;
+  --line: #b9c2cf;
+  --primary: #0a62c0;
+  --on-primary: #ffffff;
+  --accent: #a84300;
+  --on-accent: #ffffff;
+  --focus: #0a62c0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10141a;
+    --panel: #1a212b;
+    --text: #eaeef4;
+    --muted: #b0bbc9;
+    --line: #435063;
+    --primary: #6bb2ff;
+    --on-primary: #07121f;
+    --accent: #ffb26b;
+    --on-accent: #1b1000;
+    --focus: #9fd0ff;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+body {
+  font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  font-size: 17px; line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+h1, h2, h3 { margin: 0; line-height: 1.3; }
+
+.screen {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* ---- ボタン（指で押せる大きさ：44px 以上） ---- */
+.btn {
+  min-height: 48px; min-width: 48px;
+  padding: 8px 16px;
+  font: inherit; font-weight: 600;
+  color: var(--text); background: var(--panel);
+  border: 2px solid var(--line); border-radius: 10px;
+  cursor: pointer; touch-action: manipulation;
+}
+.btn:active { filter: brightness(0.92); }
+.btn.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.btn.accent { border-color: var(--accent); color: var(--accent); }
+.btn.accent[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.btn.big { min-height: 56px; font-size: 18px; }
+.btn.danger { border-color: #c0392b; color: #c0392b; }
+@media (prefers-color-scheme: dark) { .btn.danger { color: #ff8b7e; border-color: #ff8b7e; } }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .spot:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 2px;
+}
+.btn-col { display: flex; flex-direction: column; gap: 12px; }
+
+input[type="text"], select, textarea {
+  width: 100%; min-height: 48px; padding: 8px 12px;
+  font: inherit; font-size: 16px; /* 16px 未満だと iPad で入力時に拡大される */
+  color: var(--text); background: var(--panel);
+  border: 2px solid var(--line); border-radius: 8px;
+}
+textarea { min-height: 84px; resize: vertical; }
+
+.hint { color: var(--muted); font-size: 15px; margin: 0; }
+.msg { min-height: 1.5em; margin: 12px 0 0; color: var(--text); }
+
+/* ---- スタート ---- */
+#screen-start { align-items: center; justify-content: center; overflow-y: auto; }
+.start-card { width: min(560px, 92vw); padding: 24px 0; }
+.start-card h1 { font-size: 34px; margin-bottom: 8px; }
+.lead { color: var(--muted); margin: 0 0 24px; }
+
+/* ---- 上のバー ---- */
+.topbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px; background: var(--panel); border-bottom: 2px solid var(--line);
+}
+.title-field { flex: 1 1 180px; min-width: 140px; }
+.bar-title { flex: 1 1 140px; font-size: 18px; }
+.view-hint { padding: 8px 12px; }
+
+/* ---- 編集 ---- */
+.edit-body { flex: 1; min-height: 0; display: flex; flex-direction: row; }
+.map-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
+.map-wrap { position: relative; flex: 1; min-height: 0; }
+.map-stage {
+  position: absolute; inset: 0; overflow: hidden;
+  background: #e9ecef; touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.empty-card {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center;
+  background: var(--bg);
+}
+.panel {
+  width: 340px; flex: none; overflow-y: auto; padding: 12px;
+  background: var(--panel); border-left: 2px solid var(--line);
+}
+.panel h3 { font-size: 18px; margin-bottom: 8px; }
+.field { margin: 0 0 14px; }
+.field > label, .field > .lbl { display: block; font-weight: 600; margin-bottom: 4px; }
+.field .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.field .row .btn { flex: 1 1 140px; }
+.thumb { display: block; width: 100%; max-height: 150px; object-fit: cover; border-radius: 8px; border: 2px solid var(--line); margin-bottom: 8px; }
+.series-box { margin-top: 12px; }
+.series-box > .btn { width: 100%; }
+.series-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.series-list li { display: flex; align-items: center; gap: 6px; }
+.series-no { flex: none; width: 1.6em; text-align: center; font-weight: 700; }
+.series-thumb { flex: none; width: 64px; height: 40px; object-fit: cover; border-radius: 6px; border: 2px solid var(--line); }
+.series-thumb.missing { display: flex; align-items: center; justify-content: center; font-size: 11px; }
+.series-list .btn { flex: none; padding: 8px 10px; }
+.series-list .btn:disabled { opacity: .4; cursor: default; }
+.spot-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.spot-list .btn { width: 100%; text-align: left; }
+.statusbar { padding: 6px 12px; font-size: 14px; color: var(--muted); background: var(--panel); border-top: 2px solid var(--line); }
+
+@media (orientation: portrait) {
+  .edit-body { flex-direction: column; }
+  .panel { width: auto; max-height: 42%; border-left: 0; border-top: 2px solid var(--line); }
+}
+
+/* ---- 地図とスポット ---- */
+.map-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.map-img { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+.map-spots { position: absolute; inset: 0; }
+/* 地図は常に明るいイラストなので、スポットの色は画面の明暗に関係なく固定 */
+.spot {
+  position: absolute; width: 44px; height: 44px; padding: 0; margin: 0;
+  transform: translate(-50%, -50%) scale(var(--inv, 1));
+  background: none; border: 0; font: inherit; cursor: pointer; touch-action: none;
+}
+.spot .dot {
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #0a62c0; color: #fff; font-weight: 700; font-size: 18px;
+  border: 3px solid #fff; box-shadow: 0 0 0 2px #1c2430, 0 2px 6px rgba(0,0,0,.5);
+}
+.spot.empty .dot { background: #6b7280; }
+.spot.unknown .dot { background: #fff; color: #1c2430; border-style: dashed; border-color: #1c2430; }
+.spot.selected .dot { box-shadow: 0 0 0 4px #ffd23f, 0 0 0 6px #1c2430; }
+.spot.dragging .dot { transform: scale(1.2); }
+.spot .chip {
+  position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 6px;
+  max-width: 180px; padding: 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: #fff; color: #111; border: 1px solid #1c2430; border-radius: 6px;
+  font-size: 14px; font-weight: 600; pointer-events: none;
+}
+
+/* ---- 全画面の重ね表示 ---- */
+.overlay { position: fixed; inset: 0; z-index: 50; background: #000; color: #fff; }
+#pano-host { position: absolute; inset: 0; touch-action: none; }
+#pano-host canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.overlay.goggle #pano-host::after {
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #000;
+}
+.pano-bar {
+  position: absolute; left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px; background: rgba(0,0,0,.6);
+}
+.pano-bar.top { top: 0; padding-top: calc(8px + env(safe-area-inset-top)); }
+.pano-bar.bottom { bottom: 0; padding-bottom: calc(8px + env(safe-area-inset-bottom)); justify-content: center; }
+.pano-bar .btn { background: #fff; color: #111; border-color: #fff; }
+.pano-bar .btn[aria-pressed="true"] { background: #ffd23f; border-color: #ffd23f; }
+.pano-bar .btn.primary { background: #6bb2ff; border-color: #6bb2ff; color: #07121f; }
+.pano-name { font-weight: 700; font-size: 18px; }
+.overlay.ui-hidden .pano-bar { display: none; }
+.pano-msg {
+  position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%);
+  max-width: 90vw; margin: 0; padding: 10px 16px; border-radius: 10px;
+  background: rgba(0,0,0,.8); color: #fff; text-align: center; z-index: 2;
+}
+.pano-series { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.pano-count { min-width: 5em; text-align: center; font-weight: 700; font-size: 18px; }
+.pano-bar .btn:disabled { opacity: .4; cursor: default; }
+.pano-loading {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  margin: 0; padding: 10px 16px; border-radius: 10px; z-index: 2; pointer-events: none;
+  background: rgba(0,0,0,.8); color: #fff;
+}
+.overlay.has-series .pano-msg { bottom: 150px; }
+.overlay.media { background: var(--bg); color: var(--text); overflow-y: auto; }
+.overlay.media .pano-bar { position: sticky; background: var(--panel); }
+.overlay.media .pano-bar .btn { background: var(--panel); color: var(--text); border-color: var(--line); }
+.media-body { padding: 16px; max-width: 900px; margin: 0 auto; }
+.media-body img { max-width: 100%; height: auto; border-radius: 8px; }
+.media-body figcaption { margin-top: 8px; }
+
+/* ---- ダイアログ・お知らせ ---- */
+dialog {
+  width: min(560px, 92vw); max-height: 88vh; padding: 20px;
+  color: var(--text); background: var(--panel);
+  border: 2px solid var(--line); border-radius: 14px;
+}
+dialog::backdrop { background: rgba(0,0,0,.55); }
+dialog h3 { font-size: 20px; margin-bottom: 8px; }
+.pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.pick-item { display: flex; flex-direction: column; gap: 6px; padding: 6px; text-align: left; height: auto; }
+.pick-item img { width: 100%; height: 90px; object-fit: cover; border-radius: 6px; }
+.pick-group { grid-column: 1 / -1; margin: 8px 0 0; font-size: 16px; font-weight: 700; border-bottom: 2px solid var(--line); }
+.dlg-actions { margin-top: 12px; display: flex; justify-content: flex-end; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 100; max-width: 90vw; padding: 12px 18px; border-radius: 10px;
+  background: #1c2430; color: #fff; border: 2px solid #fff; text-align: center;
+}
