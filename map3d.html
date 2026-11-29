@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3Dマップ（試作）｜つなぐマップ360</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js" } }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #b9cde0; overscroll-behavior: none; }
+  #stage { position: fixed; inset: 0; touch-action: none; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  #markers { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #markers .spot { pointer-events: auto; }
+  #markers .spot.behind .dot { opacity: .45; }
+  #markers .spot.behind .chip { opacity: .55; }
+  .topbar3d { position: fixed; z-index: 20; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
+    background: rgba(255, 255, 255, .92); border-bottom: 1px solid #c7ced8; }
+  .topbar3d h1 { flex: 1 1 auto; margin: 0; font-size: 16px; min-width: 0; }
+  .topbar3d .btn { background: #fff; color: #111; }
+  .hint3d { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    margin: 0; max-width: min(92vw, 640px); padding: 8px 14px; background: rgba(0, 0, 0, .68); color: #fff; border-radius: 10px; font-size: 14px; text-align: center; line-height: 1.5; }
+  .edit3d { position: fixed; z-index: 20; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .edit3d output { background: rgba(255, 255, 255, .95); color: #111; padding: 6px 10px; border-radius: 8px; font: 13px/1.4 ui-monospace, Menlo, monospace; max-width: 70vw; }
+  .loading3d { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #1c2430; z-index: 10; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="markers"></div>
+<div class="loading3d" id="loading3d">校舎の3Dモデルを読みこんでいます…</div>
+
+<header class="topbar3d">
+  <a class="btn" href="index.html">2Dの地図にもどる</a>
+  <h1>3Dマップ（試作）：生徒が作った校舎</h1>
+  <button id="btn-edit3d" class="btn" type="button" aria-pressed="false">丸の場所を直す</button>
+</header>
+
+<div class="edit3d" id="edit3d" hidden>
+  <output id="pos-out">丸を1つ選んで、校舎の上をタップ</output>
+  <button id="btn-copy3d" class="btn" type="button">いまの場所をコピーする</button>
+</div>
+<p class="hint3d" id="hint3d">指でなぞると回せます。2本の指で、広げると拡大・動かすと移動。丸をタップすると、その場所の360度が見られます。</p>
+
+<!-- ============ 360度ビュー（全画面）：index.html と同じ部品 ============ -->
+<div id="overlay-pano" class="overlay" hidden>
+  <div id="pano-host"></div>
+  <div class="pano-bar top">
+    <button id="pano-close" class="btn">3Dマップにもどる</button>
+    <span id="pano-name" class="pano-name"></span>
+  </div>
+  <p id="pano-msg" class="pano-msg" role="status" hidden></p>
+  <p id="pano-loading" class="pano-loading" role="status" hidden>写真を読みこんでいます…</p>
+  <button id="pano-x" class="pano-x" type="button" aria-label="360度の体験を終わって、3Dマップにもどる">×</button>
+  <p id="pano-hint" class="pano-hint" role="status" hidden></p>
+  <div class="pano-bar bottom">
+    <div id="pano-series" class="pano-series" hidden>
+      <button id="pano-prev" class="btn" type="button">◀ まえの写真</button>
+      <span id="pano-count" class="pano-count" aria-live="polite"></span>
+      <button id="pano-next" class="btn" type="button">つぎの写真 ▶</button>
+    </div>
+    <button id="pano-gyro" class="btn" aria-pressed="false">傾きで見る</button>
+  </div>
+</div>
+
+<script type="module" src="map3d.js"></script>
+</body>
+</html>

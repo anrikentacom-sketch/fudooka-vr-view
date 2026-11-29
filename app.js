@@ -613,7 +613,15 @@ async function loadSample() {
 // ============================================================
 // 起動
 // ============================================================
+function show3dLink() {
+  // 3Dマップ（試作）のページが同じ場所にあるときだけ、入口のリンクを出す（1枚版などでは出さない）
+  try {
+    fetch('map3d.html', { method: 'HEAD' }).then((r) => { if (r && r.ok) { const a = $('#link-3d'); if (a) a.hidden = false; } }).catch(() => {});
+  } catch (_) { /* 無視 */ }
+}
+
 function init() {
+  show3dLink();
   mapEdit = new MapView($('#edit-map'), {
     canMoveSpots: true,
     onSpotTap: (id) => { selectedId = id; placing = false; movingId = null; renderEdit(true); $('#panel').scrollTop = 0; },

@@ -65,6 +65,56 @@ export class MapView {
       b.style.top = sp.y * 100 + '%';
       this.layer.append(b);
     });
+    this._layoutChips();
+  }
+
+  /** 名前の札（chip）が、ほかの丸や札と重ならないように、右・左・下・上から置き場所を選ぶ（拡大・縮小のたびに選びなおす） */
+  _layoutChips() {
+    if (this._lc) cancelAnimationFrame(this._lc);
+    this._lc = requestAnimationFrame(() => { this._lc = 0; this._doLayoutChips(); });
+  }
+  _doLayoutChips() {
+    if (!this.w || this.world.hidden) return;
+    const info = [...this.layer.querySelectorAll('.spot')].map((b) => ({
+      b, chip: b.querySelector('.chip'),
+      x: this.tx + parseFloat(b.style.left) / 100 * this.w * this.s,
+      y: this.ty + parseFloat(b.style.top) / 100 * this.h * this.s,
+    }));
+    const R = 25;   // 丸の半径（余白つき）
+    const dots = info.map((i) => ({ l: i.x - R, r: i.x + R, t: i.y - R, b: i.y + R }));
+    const sw = this.stage.clientWidth, sh = this.stage.clientHeight;
+    const overlap = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+    const placed = [];
+    info.forEach((i, idx) => {
+      const c = i.chip;
+      if (!c || !c.textContent) return;
+      c.style.left = ''; c.style.top = ''; c.style.transform = ''; c.style.margin = '';
+      const cw = c.offsetWidth, ch = c.offsetHeight;
+      const cands = [
+        { l: i.x + 28, t: i.y - ch / 2 },          // 右
+        { l: i.x - 28 - cw, t: i.y - ch / 2 },     // 左
+        { l: i.x - cw / 2, t: i.y + 27 },          // 下
+        { l: i.x - cw / 2, t: i.y - 27 - ch },     // 上
+        { l: i.x + 20, t: i.y + 22 },              // 右下
+        { l: i.x - 20 - cw, t: i.y + 22 },         // 左下
+        { l: i.x + 20, t: i.y - 22 - ch },         // 右上
+        { l: i.x - 20 - cw, t: i.y - 22 - ch },    // 左上
+      ];
+      let best = null;
+      for (const k of cands) {
+        const r = { l: k.l, t: k.t, r: k.l + cw, b: k.t + ch };
+        let score = 0;
+        dots.forEach((d, j) => { if (j !== idx) score += overlap(r, d) * 4; else score += overlap(r, d) * 10; });
+        placed.forEach((q) => { score += overlap(r, q) * 6; });
+        // 画面の外にはみ出す分
+        score += (Math.max(0, -r.l) + Math.max(0, r.r - sw) + Math.max(0, -r.t) + Math.max(0, r.b - sh)) * ch * 3;
+        if (!best || score < best.score) best = { score, r, k };
+      }
+      placed.push(best.r);
+      c.style.margin = '0'; c.style.transform = 'none';
+      c.style.left = (best.k.l - (i.x - 22)) + 'px';
+      c.style.top = (best.k.t - (i.y - 22)) + 'px';
+    });
   }
 
   // ---- 表示位置 ----
@@ -88,6 +138,7 @@ export class MapView {
     this.ty = wh <= ch ? (ch - wh) / 2 : Math.min(0, Math.max(ch - wh, this.ty));
     this.world.style.transform = `translate(${this.tx}px, ${this.ty}px) scale(${this.s})`;
     this.world.style.setProperty('--inv', String(1 / this.s));
+    this._layoutChips();
   }
   _zoomAt(cx, cy, ns) {
     const r = this.stage.getBoundingClientRect();

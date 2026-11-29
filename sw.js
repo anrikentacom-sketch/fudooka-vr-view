@@ -1,10 +1,10 @@
 // sw.js：オフライン用。https（または localhost）のときだけ app.js が登録する。
 // 方針：キャッシュにあればそれを返し、裏で最新を取りに行く（次に開いたときに新しくなる）。
-const CACHE = 'tsunagu-map360-view-v2';
+const CACHE = 'tsunagu-map360-view-v3';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'map.js', 'viewer.js', 'spottypes.js', 'imageimport.js',
   'manifest.webmanifest', 'lib/three.module.min.js', 'lib/three.core.min.js',
-  'samples/sample.json', 'samples/floor-campus.jpg', 
+  'samples/sample.json', 'map3d.html', 'map3d.js', 'lib/jsm/loaders/GLTFLoader.js', 'lib/jsm/controls/OrbitControls.js', 'lib/jsm/utils/BufferGeometryUtils.js', 'samples/floor-campus.jpg', 
   'samples/pano/pano-068.jpg',
   'samples/pano/pano-071.jpg',
   'samples/pano/pano-073.jpg',
