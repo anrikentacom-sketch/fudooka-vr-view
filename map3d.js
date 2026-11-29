@@ -223,6 +223,20 @@ $('#pano-gyro').onclick = () => {
 })();
 
 // ---- 読みこみ ----
+// 3Dモデルは samples/3d/school.glb。.glb を配れない置き場所（Claude の Artifact など）では、同じ中身を base64 の文字にした
+// samples/3d/school.glb.b64.txt から読む。
+async function loadModel() {
+  const loader = new GLTFLoader();
+  try {
+    return await loader.loadAsync('samples/3d/school.glb');
+  } catch (e) {
+    const r = await fetch('samples/3d/school.glb.b64.txt');
+    if (!r.ok) throw e;
+    const bin = Uint8Array.from(atob((await r.text()).trim()), (c) => c.charCodeAt(0));
+    return await loader.parseAsync(bin.buffer, '');
+  }
+}
+
 async function main() {
   resize();
   const [d, p] = await Promise.all([
@@ -230,7 +244,7 @@ async function main() {
     fetch('samples/3d/pos3d.json').then((r) => r.json()).catch(() => ({})),
   ]);
   doc = d; pos3d = p;
-  const gltf = await new GLTFLoader().loadAsync('samples/3d/school.glb');
+  const gltf = await loadModel();
   model = gltf.scene; scene.add(model);
   const box = new THREE.Box3().setFromObject(model);
   const c = box.getCenter(new THREE.Vector3()); const sz = box.getSize(new THREE.Vector3());
