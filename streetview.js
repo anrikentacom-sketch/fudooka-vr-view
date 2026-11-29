@@ -3,7 +3,7 @@
 // データの関数は svcore.js、360度ビューは viewer.js、傾き・没入表示は panoui.js、画像の取り込みは imageimport.js。
 // 設計：結果/ストリートビュー_UX設計.md
 import { SV_FORMAT, SV_VERSION, newSvDoc, acceptSvDoc, checkSvDoc, isNewerVersion, pruneAssets, metaOf, uid, nowIso, linkValid, arrowsFrom, defaultLabel, relabelAuto, pickDest, putLink, putBackLink, movePhoto, removePhoto, wrapYaw, clampPitch } from './svcore.js';
-import { PANO_SAMPLES, practiceSamples, sampleAssetId } from './photobank.js';
+import { PANO_SAMPLES, COURSES, courseItems, courseComplete, courseStopOf, practiceSamples, sampleAssetId } from './photobank.js';
 import { importImageFile } from './imageimport.js';
 import { createPanoUi } from './panoui.js';
 
@@ -32,6 +32,7 @@ const BIG_BYTES = 200 * 1024 * 1024;   // 取り込んだ写真の合計がこ�
 const PARAMS = new URLSearchParams(location.search);
 const TEST = PARAMS.get('test') === '1';
 const STEP_NAMES = { 1: '写真をならべる', 2: '矢印をおく', 3: '歩いてみる', 4: '保存する' };
+const STEP1_LEAD = 'この順番で歩きます。順番を変えたいときは ↑↓。いらない写真は『はずす』。';
 
 // ============================================================
 // 状態
@@ -339,11 +340,25 @@ function showStart() {
   refreshLocalButton();
 }
 
-/** 自動保存があれば「続きから」をいちばん上に目立たせる。無ければ「新しくつくる」を目立たせる */
+/** はじめの画面の「コースで始める」で使うコース。写真がそろっていなければ null（1枚版では出さない） */
+function startCourse() {
+  const c = COURSES[0];
+  return c && courseComplete(c) ? c : null;
+}
+
+/** 自動保存があれば「続きから」をいちばん上に目立たせる。無ければ「コースで始める」を目立たせる */
 async function refreshLocalButton() {
   const m = await getLocalMeta();
   $('#local-box').hidden = !m;
-  $('#btn-new').classList.toggle('primary', !m);
+  // 目立たせるのは1つだけ：自動保存があれば「続きから」、無ければ「コースで始める」
+  const course = startCourse();
+  $('#course-box').hidden = !course;
+  $('#btn-new').classList.toggle('primary', !m && !course);   // コースが出せない（1枚版）ときは、こちらを主にする
+  if (course) {
+    $('#btn-course').textContent = `コースで始める：${course.title}（${courseItems(course).length}枚）`;
+    $('#btn-course').classList.toggle('primary', !m);
+    $('#course-desc').textContent = course.desc;
+  }
   if (m) {
     const when = stamp(m.at);
     const count = (m.photos != null) ? `　写真${m.photos}枚・矢印${m.links || 0}こ` : '';
@@ -421,7 +436,7 @@ function stepDone(n) {
 }
 function todoText() {
   if (walkMode) return '写真の中の矢印をタップして、歩いてみよう';
-  if (ui.step === 1) return '歩く順に写真をならべよう。1枚目がスタートです';
+  if (ui.step === 1) return photos().length > 0 ? STEP1_LEAD : '歩く順に写真をならべよう。1枚目がスタートです';
   if (ui.step === 2) {
     if (sel) return '矢印をなぞると場所を直せます。行き先は、下の写真で変えられます';
     const n = usableIds().length, i = viewer && viewer.running ? viewer.index : ui.index;
@@ -439,6 +454,9 @@ function refreshChrome() {
     b.setAttribute('aria-label', `ステップ${n} ${STEP_NAMES[n]}${done ? '（済）' : ''}`);
   }
   $('#st-todo-text').textContent = todoText();
+  const lead1 = ui.step === 1 && photos().length > 0;
+  $('#st-todo-label').hidden = lead1;   // ①は、文だけを最初の1行にする
+  $('#st-todo').classList.toggle('lead1', lead1);
 }
 
 /** 文書を変えたときに呼ぶ（自動保存を予約・「ファイルに残した」を取り消す） */
@@ -503,14 +521,27 @@ function renderStep1() {
   $('#s1-practice').textContent = `見本の「3階の廊下」${pr.length}枚で練習する`;
   $('#s1-practice').hidden = pr.length === 0;
   $('#s1-add-sample').hidden = PANO_SAMPLES.length === 0;
-  $('#s1-count').textContent = n === 0 ? '' : (n === 1 ? '写真 1 枚　あと1枚以上足すと、矢印でつなげます' : `写真 ${n} 枚　写真を長く押して動かすと、順番を変えられます`);
-  $('#s1-main').textContent = n < 2 ? '写真を足す' : '② 矢印をおく へ進む ▶';
+  $('#s1-main').textContent = n < 2 ? '写真をふやす' : 'つぎは：矢印をおく ▶';
+  $('#s1-more').parentElement.hidden = n < 2;   // 2枚未満は主ボタンが「写真をふやす」なので、小さいほうは出さない
 
-  const ol = $('#photo-list');
-  ol.replaceChildren(...list.map((p, i) => photoCard(p, i, n)),
-    el('li', { class: 'photo-add' }, el('button', { class: 'btn', type: 'button', onclick: () => openPhotoDialog('sample') }, '＋ 写真を足す')));
+  // コースで始めた文書だけ、見出し（渡り廊下・3階の廊下・情報学習室）を区切りに入れる。見た目だけで、データは1つの並び
+  const course = COURSES.find((c) => c.id === doc.courseId);
+  const stopOf = (p) => {
+    const a = doc.assets[p.assetId];
+    return course && a && a.src ? courseStopOf(course, a.src) : '';
+  };
+  const rows = [];
+  let lastStop = null;
+  list.forEach((p, i) => {
+    const stop = stopOf(p);
+    if (stop && stop !== lastStop) rows.push(el('li', { class: 'photo-group', 'data-stop': stop }, stop));
+    lastStop = stop;
+    rows.push(photoCard(p, i, n));
+  });
+  $('#photo-list').replaceChildren(...rows);
 }
 
+/** 1枚の行：番号・サムネイル・名前・↑↓・はずす */
 function photoCard(p, i, n) {
   const id = p.assetId;
   const url = assetUrl(id);
@@ -524,8 +555,8 @@ function photoCard(p, i, n) {
     el('button', { class: 'btn photo-name', type: 'button', disabled: !url, onclick: () => renamePhoto(i) },
       p.name ? p.name : el('span', { class: 'muted' }, '名前をつける'), ' ✎'),
     el('div', { class: 'photo-btns' },
-      el('button', { class: 'btn', type: 'button', disabled: i === 0 || !url, 'aria-label': `${i + 1}枚目を前へ`, onclick: () => moveBy(i, -1) }, '◀'),
-      el('button', { class: 'btn', type: 'button', disabled: i === n - 1 || !url, 'aria-label': `${i + 1}枚目を後ろへ`, onclick: () => moveBy(i, 1) }, '▶'),
+      el('button', { class: 'btn', type: 'button', disabled: i === 0 || !url, 'aria-label': `${i + 1}枚目を前へ`, onclick: () => moveBy(i, -1) }, '↑'),
+      el('button', { class: 'btn', type: 'button', disabled: i === n - 1 || !url, 'aria-label': `${i + 1}枚目を後ろへ`, onclick: () => moveBy(i, 1) }, '↓'),
       el('button', { class: 'btn danger', type: 'button', onclick: () => removeAt(i) }, 'はずす')));
 }
 
@@ -583,7 +614,7 @@ function bindReorder() {
     const li = t && t.closest ? t.closest('.photo-card') : null;
     if (!li || !list.contains(li)) return null;
     const r = li.getBoundingClientRect();
-    return { li, after: x > r.left + r.width / 2 };
+    return { li, after: y > r.top + r.height / 2 };   // 縦の並び：行の下半分なら、その行のあとに入る
   };
   list.addEventListener('pointerdown', (e) => {
     const thumb = e.target.closest ? e.target.closest('.photo-thumb') : null;
@@ -658,36 +689,48 @@ function renderSamplePane() {
   const pane = $('#ph-sample');
   pane.replaceChildren();
   $('#ph-tab-sample').textContent = `見本の写真（${PANO_SAMPLES.length}枚）`;
+  // いちばん上：コース（歩く順にならんでいる。下の見出しと同じ写真が、もう一度出る）
+  for (const c of COURSES) {
+    if (!courseComplete(c)) continue;
+    const items = courseItems(c).map((x) => x.sample);
+    pane.append(el('div', { class: 'ph-group ph-course' },
+      el('h4', {}, `コース：${c.title}`),
+      el('button', { class: 'btn', type: 'button', onclick: () => selectGroup(items) }, 'この見出しをぜんぶ選ぶ')));
+    const cgrid = el('div', { class: 'ph-grid' });
+    for (const s of items) cgrid.append(sampleItem(s, 'csrc'));
+    pane.append(cgrid);
+  }
   let group = null, grid = null;
-  const groupItems = new Map();
   for (const s of PANO_SAMPLES) {
     if (s.group !== group) {
       group = s.group;
       const items = PANO_SAMPLES.filter((x) => x.group === group);
-      groupItems.set(group, items);
       pane.append(el('div', { class: 'ph-group' },
         el('h4', {}, group),
         el('button', { class: 'btn', type: 'button', onclick: () => selectGroup(items) }, 'この見出しをぜんぶ選ぶ')));
       grid = el('div', { class: 'ph-grid' });
       pane.append(grid);
     }
-    const pos = srcPos(s.src);
-    const picked = phSel.indexOf(s.src);
-    const btn = el('button', {
-      class: 'btn ph-item', type: 'button', 'data-src': s.src,
-      'aria-pressed': String(picked >= 0), disabled: pos >= 0,
-      onclick: () => { const k = phSel.indexOf(s.src); if (k >= 0) phSel.splice(k, 1); else phSel.push(s.src); refreshSamplePane(); },
-    },
-      el('img', { src: s.src, alt: '', loading: 'lazy' }),
-      el('span', { class: 'ph-no' }, picked >= 0 ? String(picked + 1) : ''),
-      el('span', { class: 'ph-name' }, pos >= 0 ? `入っています（${pos + 1}枚目）` : s.name));
-    grid.append(btn);
+    grid.append(sampleItem(s, 'src'));
   }
+}
+/** 見本の写真1枚のボタン。attr は、見出しの下の一覧は 'src'、コースの一覧は 'csrc'（同じ写真が2か所に出るため、属性を分けている） */
+function sampleItem(s, attr) {
+  const pos = srcPos(s.src);
+  const picked = phSel.indexOf(s.src);
+  return el('button', {
+    class: 'btn ph-item', type: 'button', [`data-${attr}`]: s.src,
+    'aria-pressed': String(picked >= 0), disabled: pos >= 0,
+    onclick: () => { const k = phSel.indexOf(s.src); if (k >= 0) phSel.splice(k, 1); else phSel.push(s.src); refreshSamplePane(); },
+  },
+    el('img', { src: s.src, alt: '', loading: 'lazy' }),
+    el('span', { class: 'ph-no' }, picked >= 0 ? String(picked + 1) : ''),
+    el('span', { class: 'ph-name' }, pos >= 0 ? `入っています（${pos + 1}枚目）` : s.name));
 }
 /** 選んだ順の番号・足すボタンを更新する（絵は作りなおさない） */
 function refreshSamplePane() {
   for (const b of $$('.ph-item', $('#ph-sample'))) {
-    const k = phSel.indexOf(b.dataset.src);
+    const k = phSel.indexOf(b.dataset.src || b.dataset.csrc);
     b.setAttribute('aria-pressed', String(k >= 0));
     $('.ph-no', b).textContent = k >= 0 ? String(k + 1) : '';
   }
@@ -1100,7 +1143,28 @@ function renderStep4() {
 // ============================================================
 // つなぎ合わせ・起動
 // ============================================================
+/** コースの写真を歩く順に並べた、新しい文書を作る（名前は写真バンクの名前） */
+function newCourseDoc(course) {
+  const d = newSvDoc();
+  d.title = course.title;
+  d.courseId = course.id;   // ①の見出しを出すための印。写真の並びとは別
+  const prev = doc; doc = d;   // ensureSampleAsset は doc.assets に書くので、作っている間だけ差しかえる
+  try {
+    for (const { sample } of courseItems(course)) {
+      d.tour.photos.push({ assetId: ensureSampleAsset(sample), name: sample.name });
+    }
+  } finally { doc = prev; }
+  return d;
+}
+
 function bindStart() {
+  $('#btn-course').onclick = async () => {
+    const course = startCourse();
+    if (!course) return;
+    if (!(await okToReplaceAutosave('コースで始める'))) return;   // 誤タップで作品が消えないよう確かめる
+    openDoc(newCourseDoc(course), { step: 1 });
+    scheduleSave(); saveUi();
+  };
   $('#btn-new').onclick = async () => {
     if (!(await okToReplaceAutosave('新しくつくる'))) return;   // 誤タップで作品が消えないよう確かめる
     openDoc(newSvDoc(), { step: 1 });
@@ -1133,6 +1197,7 @@ function bindEdit() {
   $('#s1-practice').onclick = () => { addSamples(practiceSamples().map((s) => s.src)); };
   $('#s1-title').oninput = (e) => { doc.title = e.target.value; changed(); };
   $('#s1-main').onclick = () => { if (photos().length < 2) openPhotoDialog('sample'); else requestStep(2); };
+  $('#s1-more').onclick = () => openPhotoDialog('sample');
   bindReorder();
   bindPhotoDialog();
 

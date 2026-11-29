@@ -24,6 +24,40 @@ export const PANO_SAMPLES = [
   { group: '3階の渡り廊下', src: 'samples/pano/pano-086.jpg', name: '3階の渡り廊下（写真086）', width: 2048, height: 1024 },
 ];
 
+/**
+ * コース：歩く順に写真が決まっている「はじめから使える並び」。順番は仮（生徒が ↑↓ で変える）。
+ * stops の label は ① の画面の見出し（見た目だけ。データは1つの並び）。
+ * 写真はパス（文字だけ）で書く。上の PANO_SAMPLES に無い写真があるコース（1枚版など）は、courseSamples() が「そろっていない」と答える。
+ */
+export const COURSES = [
+  {
+    id: 'watari-joho',
+    title: '渡り廊下から情報学習室まで',
+    desc: '3階の渡り廊下 → 3階の廊下 → 情報学習室の中',
+    stops: [
+      { label: '渡り廊下', srcs: ['samples/pano/pano-083.jpg', 'samples/pano/pano-086.jpg'] },
+      { label: '3階の廊下', srcs: ['samples/pano/pano-087.jpg', 'samples/pano/pano-089.jpg', 'samples/pano/pano-091.jpg', 'samples/pano/pano-092.jpg', 'samples/pano/pano-093.jpg', 'samples/pano/pano-094.jpg', 'samples/pano/pano-095.jpg'] },
+      { label: '情報学習室', srcs: ['samples/pano/pano-071.jpg', 'samples/pano/pano-076.jpg', 'samples/pano/pano-080.jpg'] },
+    ],
+  },
+];
+
+/** コースの写真を、歩く順に。[{ stop: 見出し, sample: PANO_SAMPLES の1つ }]。ビルドで写真が減ったときは、残っている分だけ */
+export function courseItems(course) {
+  const out = [];
+  for (const st of course.stops) {
+    for (const src of st.srcs) {
+      const sample = PANO_SAMPLES.find((s) => s.src === src);
+      if (sample) out.push({ stop: st.label, sample });
+    }
+  }
+  return out;
+}
+/** コースの写真が1枚も欠けずにそろっているか（そろっていなければ「コースで始める」を出さない） */
+export const courseComplete = (course) => courseItems(course).length === course.stops.reduce((n, st) => n + st.srcs.length, 0);
+/** 写真（src）が、コースのどの見出しにあるか（無ければ ''） */
+export const courseStopOf = (course, src) => { const st = course.stops.find((x) => x.srcs.includes(src)); return st ? st.label : ''; };
+
 /** 練習用の見本（ビルドで写真が減ったときは、残っている分だけ） */
 export const practiceSamples = () => PANO_SAMPLES.filter((s) => s.group === PRACTICE_GROUP);
 

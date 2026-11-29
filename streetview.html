@@ -31,12 +31,19 @@
     <div class="btn-col">
       <!-- 自動保存があるときだけ出る。いちばん上で目立たせる -->
       <div id="local-box" class="local-box" hidden>
-        <button id="btn-open-local" class="btn primary big" type="button">続きから（この iPad の自動保存）</button>
+        <button id="btn-open-local" class="btn primary big" type="button">続きから（自動保存）</button>
         <p id="local-note" class="hint"></p>
       </div>
-      <button id="btn-new" class="btn primary big" type="button">新しくつくる</button>
-      <button id="btn-open-file" class="btn big" type="button">続きから（保存したファイルを選ぶ）</button>
-      <button id="btn-walk" class="btn big" type="button">見本を歩いてみる</button>
+      <!-- コースの写真がそろっていないとき（1枚版）は、JS が隠す -->
+      <div id="course-box" class="course-box">
+        <button id="btn-course" class="btn primary big" type="button"></button>
+        <p id="course-desc" class="hint"></p>
+      </div>
+      <div class="start-sub">
+        <button id="btn-new" class="btn" type="button">写真を自分で選んで始める</button>
+        <button id="btn-open-file" class="btn" type="button">続きから（ファイルを選ぶ）</button>
+        <button id="btn-walk" class="btn" type="button">見本を歩いてみる</button>
+      </div>
     </div>
     <p id="start-msg" class="msg" role="status"></p>
     <p class="st-maplink"><a id="link-map" href="index.html">地図に360度を置く（つなぐマップ360）へ</a></p>
@@ -55,7 +62,7 @@
     </nav>
     <span id="st-save" class="st-save" role="status"></span>
   </header>
-  <p id="st-todo" class="st-todo"><b>やること：</b><span id="st-todo-text"></span></p>
+  <p id="st-todo" class="st-todo"><b id="st-todo-label">やること：</b><span id="st-todo-text"></span></p>
 
   <div class="st-body">
 
@@ -73,8 +80,8 @@
       <div id="s1-scroll" class="st-scroll" hidden>
         <ol id="photo-list" class="photo-list"></ol>
       </div>
-      <div class="st-bar">
-        <span id="s1-count" class="st-bar-text"></span>
+      <div class="st-bar st-bar1">
+        <div class="photo-add"><button id="s1-more" class="btn" type="button">写真をふやす</button></div>
         <button id="s1-main" class="btn primary big st-main" type="button"></button>
       </div>
     </section>
