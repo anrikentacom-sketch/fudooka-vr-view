@@ -43,6 +43,7 @@
         <button id="btn-new" class="btn" type="button">写真を自分で選んで始める</button>
         <button id="btn-open-file" class="btn" type="button">続きから（ファイルを選ぶ）</button>
         <button id="btn-walk" class="btn" type="button">見本を歩いてみる</button>
+        <button id="btn-copy-sample" class="btn" type="button">見本をコピーして直す</button>
       </div>
     </div>
     <p id="start-msg" class="msg" role="status"></p>
@@ -149,6 +150,7 @@
             <button id="s3-gyro" class="btn" type="button" aria-pressed="false">傾きで見る</button>
             <button id="s3-start" class="btn" type="button">スタートにもどる</button>
             <button id="s3-fix" class="btn" type="button">この写真の矢印を直す</button>
+            <button id="s3-copy" class="btn" type="button" hidden>この見本をコピーして直す</button>
             <button id="s3-setview" class="btn" type="button" hidden>いまの向きをスタートの向きにする</button>
           </div>
           <div class="st-ctl-row">
@@ -178,6 +180,7 @@
           <p class="hint">この iPad の中には、自動で保存されています。ほかの iPad や先生に渡すときは、ファイルにも残してね。</p>
           <p id="s4-warn" class="st-warn" role="status" hidden>ファイルに残していない変更があります</p>
           <button id="s4-main" class="btn primary big st-main" type="button">ファイルにも残す（JSON）</button>
+          <p id="s4-sample-note" class="hint"><small>見本づくり用：「ファイルにも残す」で出たファイル（JSON）を先生（安里さん）に渡すと、見本に使えます。</small></p>
         </div>
       </div>
     </section>

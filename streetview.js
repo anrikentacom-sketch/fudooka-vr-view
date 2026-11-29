@@ -380,12 +380,35 @@ function openDoc(d, uiState = {}) {
 }
 const clampStep = (n) => (n >= 1 && n <= 4 ? n : 1);
 
+async function loadSampleDoc() {
+  const res = await fetch('samples/sv-sample.json');
+  if (!res.ok) throw new Error('not ok');
+  return acceptSvDoc(await res.json());
+}
+
+/** 見本のコピーを新しい文書にして、①へ。1枚版（写真が3枚だけ）では使わない */
+async function copySampleAndEdit() {
+  if (!SV_EDIT || window.__SINGLE_FILE) return;
+  let d;
+  try { d = await loadSampleDoc(); } catch (_) {
+    const m = '見本を読みこめませんでした。先生が用意したURLから開いてね。';
+    if (!$('#screen-start').hidden) $('#start-msg').textContent = m; else guide('見本を開けませんでした', m);
+    return;
+  }
+  if (!(await okToReplaceAutosave('見本のコピーで始める'))) return;
+  const t = new Date();
+  d.title = `見本のコピー ${t.getMonth() + 1}月${t.getDate()}日 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  d.author = '';
+  d.createdAt = d.updatedAt = nowIso();
+  walkFromStart = false;
+  openDoc(d, { step: 1, sampleCopy: true });
+  scheduleSave(); saveUi();
+}
+
 /** 見本を歩くだけの画面（つくる機能なし・自動保存なし） */
 async function startWalk(fromStart) {
   try {
-    const res = await fetch('samples/sv-sample.json');
-    if (!res.ok) throw new Error('not ok');
-    const d = acceptSvDoc(await res.json());
+    const d = await loadSampleDoc();
     walkMode = true; walkFromStart = !!fromStart;
     doc = d;
     ui = { ...defaultUi(), back: ui.back, coached: ui.coached, step: 3 };
@@ -407,6 +430,7 @@ function applyMode() {
   $('#st-home').textContent = (walkMode && !SV_EDIT) ? '← 地図の見本にもどる' : '← はじめの画面';
   $('#s3-fix').hidden = walkMode;
   $('#s3-main').hidden = walkMode;
+  $('#s3-copy').hidden = !(walkMode && SV_EDIT && !window.__SINGLE_FILE);   // 体験用・1枚版では出さない
 }
 
 async function goHome() {
@@ -440,7 +464,8 @@ function todoText() {
   if (ui.step === 2) {
     if (sel) return '矢印をなぞると場所を直せます。行き先は、下の写真で変えられます';
     const n = usableIds().length, i = viewer && viewer.running ? viewer.index : ui.index;
-    return `進みたい方向を、写真の上でタップしよう${n >= 2 ? `（${i + 1} / ${n} 枚目）` : ''}`;
+    const note = ui.sampleCopy ? '見本の矢印は仮の向きです。直してね。　' : '';
+    return `${note}進みたい方向を、写真の上でタップしよう${n >= 2 ? `（${i + 1} / ${n} 枚目）` : ''}`;
   }
   if (ui.step === 3) return '写真の中の矢印をタップして、歩いてみよう';
   return '題名を書いて、ファイルにも残そう';
@@ -474,6 +499,7 @@ function showStep(n) {
   if (walkMode) n = 3;
   const prev = ui.step;
   if (prev !== n) { if (panoUi) panoUi.exit(); }
+  if (prev === 2 && n !== 2) ui.sampleCopy = false;   // 「仮の向きです」は、②を最初に開いている間だけ
   if (n === 1 || n === 4) closeViewer();
   hideToast();
   ui.step = n; saveUi();
@@ -1185,6 +1211,8 @@ function bindStart() {
     }
   };
   $('#btn-walk').onclick = () => startWalk(true);
+  $('#btn-copy-sample').onclick = copySampleAndEdit;
+  $('#s3-copy').onclick = copySampleAndEdit;
 }
 
 function bindEdit() {
@@ -1251,6 +1279,8 @@ async function init() {
 
   // 1枚版（ひとつの HTML）では、地図ツールのページへのリンクが切れるので出さない
   if (window.__SINGLE_FILE) $('#link-map').parentElement.hidden = true;
+  // 見本をコピーして直す：つくる用ページだけ。1枚版（写真3枚）・体験用では出さない
+  $('#btn-copy-sample').hidden = !SV_EDIT || !!window.__SINGLE_FILE;
 
   if (!SV_EDIT || PARAMS.get('walk') === 'sample') {
     startWalk(false);   // 体験用ページ：はじめの画面を出さずに、見本をすぐ歩けるようにする
