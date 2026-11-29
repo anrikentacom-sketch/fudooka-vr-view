@@ -19,8 +19,13 @@
   .topbar3d { position: fixed; z-index: 20; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
     padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
     background: rgba(255, 255, 255, .92); border-bottom: 1px solid #c7ced8; }
-  .topbar3d h1 { flex: 1 1 auto; margin: 0; font-size: 16px; min-width: 0; }
+  .topbar3d h1 { flex: 1 1 auto; margin: 0; font-size: 16px; min-width: 0; color: #111; }
   .topbar3d .btn { background: #fff; color: #111; }
+  .viewsw { display: flex; gap: 0; margin-left: auto; }
+  .viewsw .btn { border-radius: 0; min-width: 76px; }
+  .viewsw .btn:first-child { border-radius: 8px 0 0 8px; }
+  .viewsw .btn:last-child { border-radius: 0 8px 8px 0; margin-left: -2px; }
+  .topbar3d .viewsw .btn[aria-pressed="true"] { background: #0a62c0; border-color: #0a62c0; color: #fff; }
   .hint3d { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     margin: 0; max-width: min(92vw, 640px); padding: 8px 14px; background: rgba(0, 0, 0, .68); color: #fff; border-radius: 10px; font-size: 14px; text-align: center; line-height: 1.5; }
   .edit3d { position: fixed; z-index: 20; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(70px + env(safe-area-inset-bottom, 0px));
@@ -38,6 +43,11 @@
   <a class="btn" href="index.html">2Dの地図にもどる</a>
   <h1>3Dマップ（試作）：生徒が作った校舎</h1>
   <button id="btn-edit3d" class="btn" type="button" aria-pressed="false">丸の場所を直す</button>
+  <!-- 見え方の切りかえ：最初は「上から」（校舎をほぼ真上から見る） -->
+  <div class="viewsw" role="group" aria-label="見え方">
+    <button id="btn-view-top" class="btn" type="button" aria-pressed="true">上から</button>
+    <button id="btn-view-tilt" class="btn" type="button" aria-pressed="false">斜めから</button>
+  </div>
 </header>
 
 <div class="edit3d" id="edit3d" hidden>

@@ -15,9 +15,8 @@
 { "imports": { "three": "./lib/three.module.min.js" } }
 </script>
 <style>
-/* 体験用：つくる機能（新しくつくる・続きから・編集）を出さない。ストリートビューは、見る画面のリンクから見本を歩くだけ */
-#btn-new, #btn-open-file, #btn-open-local, #local-box, #view-edit, #view-back, #card-sv { display: none !important; }
-.start-cards { grid-template-columns: 1fr !important; max-width: 560px; margin: 0 auto; }
+/* 体験用：つくる機能（やってみよう の区画・編集）を出さない。デモの3つのボタン（地図・ストリートビュー・3D）だけ出す */
+#sec-make, #btn-new, #btn-open-file, #btn-open-local, #local-box, #view-edit, #view-back { display: none !important; }
 </style>
 </head>
 <body>
@@ -27,47 +26,58 @@
   <div class="start-wrap">
     <h1>つなぐマップ360</h1>
     <p class="lead">360度写真で、学校の中を見てみよう。</p>
-    <div class="start-cards">
-      <!-- カード1：地図に360度を置く（今までの地図ツール。ボタンの id は変えない） -->
-      <section id="card-map" class="start-card" aria-labelledby="card-map-h">
-        <svg class="card-icon" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path class="c1" d="M6 18l16-6 20 6 16-6v34l-16 6-20-6-16 6z"/>
-          <path class="c1" d="M22 12v34M42 18v34"/>
-          <path class="c2" d="M32 8a8 8 0 0 1 8 8c0 7-8 14-8 14s-8-7-8-14a8 8 0 0 1 8-8z" fill="none"/>
-          <circle class="c2" cx="32" cy="16" r="2.5"/>
-        </svg>
-        <h2 id="card-map-h">地図で見る</h2>
-        <p class="card-text">校舎の地図の丸いマークをタップして、360度写真で学校の中を見てみよう。</p>
-        <div class="btn-col">
-          <!-- 自動保存があるときだけ出る（app.js が出す）。いちばん上で目立たせる -->
-          <div id="local-box" class="local-box" hidden>
-            <button id="btn-open-local" class="btn primary big" type="button">続きから（この iPad の自動保存）</button>
-            <p id="local-note" class="hint"></p>
+
+    <!-- 上の区画：デモ（体験）。つくった見本を、見るだけ・歩くだけ -->
+    <section id="sec-demo" class="start-sec" aria-labelledby="sec-demo-h">
+      <h2 id="sec-demo-h">デモ（体験してみよう）</h2>
+      <p class="sec-text">できあがった見本を、さわって体験しよう。</p>
+      <div class="demo-list">
+        <button id="btn-sample" class="btn primary big demo-btn" type="button"><span class="demo-no" aria-hidden="true">1</span><span class="demo-label">2D地図から360度（見本）</span></button>
+        <a id="link-sv-sample" class="btn big demo-btn" href="streetview.html?walk=sample"><span class="demo-no" aria-hidden="true">2</span><span class="demo-label">ストリートビューを歩く（見本）</span></a>
+        <a id="link-3d" class="btn big demo-btn" href="map3d.html" hidden><span class="demo-no" aria-hidden="true">3</span><span class="demo-label">3Dマップから360度</span></a>
+      </div>
+    </section>
+
+    <!-- 下の区画：やってみよう（つくる）。ボタンの id は変えない -->
+    <section id="sec-make" class="start-sec" aria-labelledby="sec-make-h">
+      <h2 id="sec-make-h">やってみよう（つくろう）</h2>
+      <div class="start-cards">
+        <!-- カード1：地図に360度を置く（今までの地図ツール） -->
+        <section id="card-map" class="start-card" aria-labelledby="card-map-h">
+          <svg class="card-icon" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path class="c1" d="M6 18l16-6 20 6 16-6v34l-16 6-20-6-16 6z"/>
+            <path class="c1" d="M22 12v34M42 18v34"/>
+            <path class="c2" d="M32 8a8 8 0 0 1 8 8c0 7-8 14-8 14s-8-7-8-14a8 8 0 0 1 8-8z" fill="none"/>
+            <circle class="c2" cx="32" cy="16" r="2.5"/>
+          </svg>
+          <h3 id="card-map-h">地図に360度を置く</h3>
+          <p class="card-text">新しくつくる・続きから。校舎の地図に場所の丸を置いて、360度写真をつなぐ。</p>
+          <div class="btn-col">
+            <!-- 自動保存があるときだけ出る（app.js が出す）。いちばん上で目立たせる -->
+            <div id="local-box" class="local-box" hidden>
+              <button id="btn-open-local" class="btn primary big" type="button">続きから（この iPad の自動保存）</button>
+              <p id="local-note" class="hint"></p>
+            </div>
+            <button id="btn-new" class="btn big">新しくつくる</button>
+            <button id="btn-open-file" class="btn big">続きから（保存したファイルを選ぶ）</button>
           </div>
-          <button id="btn-sample" class="btn primary big">見本を見る</button>
-          <button id="btn-new" class="btn big">新しくつくる</button>
-          <button id="btn-open-file" class="btn big">続きから（保存したファイルを選ぶ）</button>
-        </div>
-      </section>
-      <!-- カード2：ストリートビューをつくる（別のページ streetview.html） -->
-      <section id="card-sv" class="start-card" aria-labelledby="card-sv-h">
-        <svg class="card-icon" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect class="c1" x="6" y="10" width="52" height="38" rx="6"/>
-          <path class="c1" d="M6 40l14-10 12 8 10-6 16 10"/>
-          <path class="c2" d="M24 58l8-8 8 8"/>
-          <path class="c2" d="M24 52l8-8 8 8"/>
-        </svg>
-        <h2 id="card-sv-h">ストリートビューをつくる</h2>
-        <p class="card-text">360度写真を歩く順に並べて、矢印でつなぎ、歩いて見る。</p>
-        <div class="btn-col">
-          <a id="link-sv" class="btn primary big" href="streetview.html">ストリートビューをつくる ▶</a>
-          <a id="link-sv-sample" class="btn big" href="streetview.html?walk=sample">見本を歩いてみる</a>
-        </div>
-      </section>
-    </div>
-    <div class="btn-col start-extra">
-      <a id="link-3d" class="btn big" href="map3d.html" hidden>3Dマップで見る（試作）</a>
-    </div>
+        </section>
+        <!-- カード2：ストリートビューをつくる（別のページ streetview.html。続きからは、そのページの最初の画面から） -->
+        <section id="card-sv" class="start-card" aria-labelledby="card-sv-h">
+          <svg class="card-icon" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect class="c1" x="6" y="10" width="52" height="38" rx="6"/>
+            <path class="c1" d="M6 40l14-10 12 8 10-6 16 10"/>
+            <path class="c2" d="M24 58l8-8 8 8"/>
+            <path class="c2" d="M24 52l8-8 8 8"/>
+          </svg>
+          <h3 id="card-sv-h">ストリートビューをつくる</h3>
+          <p class="card-text">新しくつくる・続きから。360度写真を歩く順に並べて、矢印でつなぎ、歩いて見る。</p>
+          <div class="btn-col">
+            <a id="link-sv" class="btn primary big" href="streetview.html">ストリートビューをつくる ▶</a>
+          </div>
+        </section>
+      </div>
+    </section>
     <p id="start-msg" class="msg" role="status"></p>
   </div>
 </main>
@@ -122,8 +132,8 @@
   <header class="topbar">
     <button id="view-back" class="btn">もどる</button>
     <h2 id="view-title" class="bar-title"></h2>
-    <!-- 体験用ページだけ make_view.py が見えるようにする（見本のストリートビューを歩く） -->
-    <a id="link-sv-walk" class="btn" href="streetview.html?walk=sample">見本のストリートビューを歩く</a>
+    <!-- 見本を見ているときだけ app.js が出す（ストリートビューの見本を歩く）。1枚版では CSS で隠す -->
+    <a id="link-sv-walk" class="btn" href="streetview.html?walk=sample" hidden>ストリートビューで歩く（見本）</a>
     <button id="view-edit" class="btn">この地図を編集する</button>
   </header>
   <p class="hint view-hint">地図の丸いマークをタップすると、その場所が見られます。灰色のマークは、まだ写真がつながっていない場所です。</p>
@@ -151,6 +161,8 @@
       <button id="pano-next" class="btn" type="button">つぎの写真 ▶</button>
     </div>
     <button id="pano-gyro" class="btn" aria-pressed="false">傾きで見る</button>
+    <!-- 見本の1番の丸だけ app.js が出す。1枚版では CSS で隠す -->
+    <a id="pano-sv-sample" class="btn pano-sv-link" href="streetview.html?walk=sample" hidden>ストリートビューで歩く（見本）</a>
     <!-- ゴーグル表示は、URL に ?goggle=1 が付いたときだけ app.js が出す -->
     <button id="pano-goggle" class="btn" aria-pressed="false" hidden>ゴーグルで見る</button>
     <button id="pano-setview" class="btn primary" hidden>この向きで始める</button>

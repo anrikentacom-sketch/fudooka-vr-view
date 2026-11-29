@@ -253,10 +253,42 @@ async function main() {
   ground.rotation.x = -Math.PI / 2; ground.position.set(c.x, box.min.y - 0.6, c.z); scene.add(ground);
   controls.target.set(c.x, c.y * 0.6, c.z);
   const dist = Math.max(sz.x, sz.z) * 1.35;
-  camera.position.set(c.x - dist * 0.35, c.y + dist * 0.62, c.z + dist * 0.85);
+  // はじめは「ほぼ真上から」（真上から約12度の傾き）。丸は空中に浮かせてあるので、斜めだと建物の上でずれて見える
+  setViewNow(TOP_POLAR, dist, 0);
   controls.update();
   buildMarkers();
   $('#loading3d').remove();
-  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); updateMarkers(); });
+  renderer.setAnimationLoop(() => { stepTween(); controls.update(); renderer.render(scene, camera); updateMarkers(); });
 }
+// ---- 見え方の切りかえ：上から（真上に近い）／斜めから ----
+const TOP_POLAR = THREE.MathUtils.degToRad(12), TILT_POLAR = THREE.MathUtils.degToRad(56);
+let tween = null;
+function setViewNow(polar, dist, azim) {
+  const t = controls.target;
+  camera.position.set(t.x + dist * Math.sin(polar) * Math.sin(azim), t.y + dist * Math.cos(polar), t.z + dist * Math.sin(polar) * Math.cos(azim));
+  camera.lookAt(t);
+}
+function goView(polar) {
+  const off = camera.position.clone().sub(controls.target);
+  const dist = off.length(), polar0 = Math.acos(THREE.MathUtils.clamp(off.y / dist, -1, 1)), azim = Math.atan2(off.x, off.z);
+  tween = { t0: performance.now(), polar0, polar, dist, azim };
+}
+function stepTween() {
+  if (!tween) return;
+  const k = Math.min(1, (performance.now() - tween.t0) / 450), e = k * k * (3 - 2 * k);
+  setViewNow(tween.polar0 + (tween.polar - tween.polar0) * e, tween.dist, tween.azim);
+  if (k >= 1) tween = null;
+  layoutDirty = true;
+}
+function syncViewButtons() {
+  const off = camera.position.clone().sub(controls.target);
+  const polar = Math.acos(THREE.MathUtils.clamp(off.y / off.length(), -1, 1));
+  const top = polar < THREE.MathUtils.degToRad(30);
+  $('#btn-view-top').setAttribute('aria-pressed', String(top)); $('#btn-view-tilt').setAttribute('aria-pressed', String(!top));
+}
+$('#btn-view-top').onclick = () => goView(TOP_POLAR);
+$('#btn-view-tilt').onclick = () => goView(TILT_POLAR);
+controls.addEventListener('start', () => { tween = null; });
+controls.addEventListener('change', syncViewButtons);
+
 main().catch((e) => { $('#loading3d').textContent = '3Dモデルを読みこめませんでした：' + (e && e.message || e); });

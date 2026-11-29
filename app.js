@@ -461,6 +461,7 @@ async function openPano({ url, urls, ids, links, title, note, view, onSetView })
   $('#pano-loading').hidden = true;
   setGyroButton(false); setGoggleButton(false);
   $('#pano-name').textContent = title || '';
+  { const a = $('#pano-sv-sample'); if (a) a.hidden = !(svLinkOnce && !onSetView); svLinkOnce = false; }
   $('#pano-setview').hidden = !onSetView;
   $('#pano-setview').onclick = () => {
     onSetView(viewer.getView());
@@ -830,7 +831,11 @@ const ctx = {
 const isReady = (sp) => typeDef(sp.type).isReady(sp, ctx);
 const isKnown = (sp) => !typeDef(sp.type).unknown;
 
-function openSpot(sp) { typeDef(sp.type).open(sp, ctx); }
+let svLinkOnce = false;   // 次に開く360度ビューに「ストリートビューで歩く（見本）」を出すか（見本の1番の丸だけ）
+function openSpot(sp) {
+  svLinkOnce = viewFrom === 'start' && floor().spots[0] === sp;
+  typeDef(sp.type).open(sp, ctx);
+}
 
 // ---- 編集画面 ----
 let mapEdit, mapView;
@@ -928,6 +933,7 @@ function startView(from) {
   show('screen-view');
   $('#view-title').textContent = doc.title || '校内案内';
   $('#view-back').textContent = from === 'edit' ? 'つくる画面にもどる' : 'スタートにもどる';
+  { const a = $('#link-sv-walk'); if (a) a.hidden = from !== 'start'; }   // 見本のときだけ、ストリートビューの見本へ行ける
   mapView.setImage(assetUrl(floor().imageAssetId));
   mapView.setSpots(floor().spots, null, isReady, isKnown);
 }

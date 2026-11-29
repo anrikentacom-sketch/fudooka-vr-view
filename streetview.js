@@ -43,7 +43,7 @@ const STEP1_LEAD = 'この順番で歩きます。順番を変えたいときは
 // ============================================================
 let doc = null;                  // いま作っている文書（fudooka-vr-streetview）
 // s1mode：①の見せ方（'list' 一覧／'plan' 地図に置く）。minimap：③のミニマップ（'show'／'hidden'）。planLines：地図の線（'order' 番号の順／'arrows' 矢印のつながり）。planCoached：「撮った場所をタップ」の案内を出したか
-const defaultUi = () => ({ step: 1, index: 0, back: true, coached: false, walked: false, exported: false, s1mode: 'list', minimap: 'show', planLines: 'order', planCoached: false, nums: 'show' });   // nums：向きの数値の帯（'show'／'hidden'）
+const defaultUi = () => ({ step: 1, index: 0, back: true, coached: false, walked: false, exported: false, s1mode: 'list', minimap: 'show', planLines: 'order', planCoached: false, nums: 'hidden' });   // nums：向きの数値の帯（'show'／'hidden'）
 let ui = defaultUi();            // この iPad に覚えておく画面の状態（自動保存の 'ui'）
 let walkMode = false;            // 見本を歩くだけ（つくる機能なし・自動保存なし）
 let walkFromStart = false;       // はじめの画面のボタンから入った（URL の ?walk=sample ではない）
@@ -418,7 +418,7 @@ function buildHud(box, getViewer, isOpen) {
     fov: numField({ name: 'fov', aria: 'いまのひろがり（fov）', onCommit: apply('fov') }),
   };
   const body = el('div', { class: 'nums-body' }, el('span', { class: 'nums-title' }, 'いまの向き'), f.yaw, f.pitch, f.fov);
-  const toggle = el('button', { class: 'btn nums-toggle', type: 'button', 'aria-expanded': 'true' }, '数値をかくす');
+  const toggle = el('button', { class: 'btn nums-toggle', type: 'button', 'aria-expanded': 'false' }, '数値を見る');
   toggle.onclick = () => { ui.nums = ui.nums === 'hidden' ? 'show' : 'hidden'; saveUi(); renderHuds(); };
   box.replaceChildren(body, toggle);
   huds.push({ box, body, toggle, f, getViewer, isOpen });
@@ -432,7 +432,7 @@ function renderHuds() {
     const off = ui.nums === 'hidden';
     h.box.classList.toggle('off', off);
     h.body.hidden = off;
-    h.toggle.textContent = off ? '数値を出す' : '数値をかくす';
+    h.toggle.textContent = off ? '数値を見る' : '数値をかくす';
     h.toggle.setAttribute('aria-expanded', String(!off));
     if (off) continue;
     const v = vw.getView();
@@ -2458,7 +2458,7 @@ function bindStart() {
       let u = {};
       try { u = (await idbGet('ui')) || {}; } catch (_) { /* 画面の状態が読めなくても、続きから開ける */ }
       openDoc(d, { step: clampStep(u.step), index: u.index | 0, back: u.back !== false, coached: !!u.coached, walked: !!u.walked, exported: !!u.exported,
-        s1mode: u.s1mode === 'plan' ? 'plan' : 'list', minimap: u.minimap === 'hidden' ? 'hidden' : 'show', planLines: u.planLines === 'arrows' ? 'arrows' : 'order', planCoached: !!u.planCoached, nums: u.nums === 'hidden' ? 'hidden' : 'show' });
+        s1mode: u.s1mode === 'plan' ? 'plan' : 'list', minimap: u.minimap === 'hidden' ? 'hidden' : 'show', planLines: u.planLines === 'arrows' ? 'arrows' : 'order', planCoached: !!u.planCoached, nums: u.nums === 'show' ? 'show' : 'hidden' });
     } catch (e) {
       $('#start-msg').textContent = '自動保存のデータを開けませんでした。' + (e && e.message ? e.message : '');
     }
@@ -2575,6 +2575,8 @@ async function init() {
   $('#btn-copy-sample').hidden = !SV_EDIT || !!window.__SINGLE_FILE;
 
   if (!SV_EDIT || PARAMS.get('walk') === 'sample') {
+    // 数値の帯を「出す」にした人は、見本を歩くときも出したまま（自動保存の ui の nums だけ引きつぐ）
+    try { const u = (AUTOSAVE && SV_EDIT) ? await idbGet('ui') : null; if (u && u.nums === 'show') ui = { ...ui, nums: 'show' }; } catch (_) { /* 無視 */ }
     startWalk(false);   // 体験用ページ：はじめの画面を出さずに、見本をすぐ歩けるようにする
   } else {
     // 端末の空きが少ないとき、ブラウザが自動保存を消さないよう頼む（許可されなくても動く）
@@ -2582,7 +2584,7 @@ async function init() {
     // 「帰りの矢印」「最初の案内を出したか」は、前に使ったときの状態を引きつぐ
     try {
       const u = AUTOSAVE ? await idbGet('ui') : null;
-      if (u) ui = { ...ui, back: u.back !== false, coached: !!u.coached, planCoached: !!u.planCoached, nums: u.nums === 'hidden' ? 'hidden' : 'show' };
+      if (u) ui = { ...ui, back: u.back !== false, coached: !!u.coached, planCoached: !!u.planCoached, nums: u.nums === 'show' ? 'show' : 'hidden' };
     } catch (_) { /* 無視 */ }
     showStart();
   }
