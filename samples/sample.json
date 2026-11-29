@@ -19,10 +19,8 @@
           "y": 0.39,
           "note": "「つぎの写真」を押して、廊下を歩くように進もう。場所は仮。生徒が地図の上で動かしたり、名前をつけ直したりする。",
           "pano": {
-            "assetId": "a-p087",
+            "assetId": "a-p089",
             "series": [
-              "a-p087",
-              "a-p088",
               "a-p089",
               "a-p091",
               "a-p092",
@@ -32,102 +30,84 @@
             ],
             "links": [
               {
-                "from": "a-p087",
-                "to": "a-p088",
-                "yaw": 0,
-                "pitch": -5,
-                "label": "つぎ"
-              },
-              {
-                "from": "a-p088",
-                "to": "a-p087",
-                "yaw": 180,
-                "pitch": -5,
-                "label": "まえ"
-              },
-              {
-                "from": "a-p088",
-                "to": "a-p089",
-                "yaw": 0,
-                "pitch": -5,
-                "label": "つぎ"
-              },
-              {
-                "from": "a-p089",
-                "to": "a-p088",
-                "yaw": 180,
-                "pitch": -5,
-                "label": "まえ"
-              },
-              {
                 "from": "a-p089",
                 "to": "a-p091",
                 "yaw": 0,
                 "pitch": -5,
-                "label": "つぎ"
+                "label": "つぎ",
+                "labelAuto": true
               },
               {
                 "from": "a-p091",
                 "to": "a-p089",
                 "yaw": 180,
                 "pitch": -5,
-                "label": "まえ"
+                "label": "まえ",
+                "labelAuto": true
               },
               {
                 "from": "a-p091",
                 "to": "a-p092",
                 "yaw": 0,
                 "pitch": -5,
-                "label": "つぎ"
+                "label": "つぎ",
+                "labelAuto": true
               },
               {
                 "from": "a-p092",
                 "to": "a-p091",
                 "yaw": 180,
                 "pitch": -5,
-                "label": "まえ"
+                "label": "まえ",
+                "labelAuto": true
               },
               {
                 "from": "a-p092",
                 "to": "a-p093",
                 "yaw": 0,
                 "pitch": -5,
-                "label": "つぎ"
+                "label": "つぎ",
+                "labelAuto": true
               },
               {
                 "from": "a-p093",
                 "to": "a-p092",
                 "yaw": 180,
                 "pitch": -5,
-                "label": "まえ"
+                "label": "まえ",
+                "labelAuto": true
               },
               {
                 "from": "a-p093",
                 "to": "a-p094",
-                "yaw": 0,
-                "pitch": -5,
-                "label": "つぎ"
+                "yaw": 93.4,
+                "pitch": -11.6,
+                "label": "つぎ",
+                "labelAuto": true
               },
               {
                 "from": "a-p094",
                 "to": "a-p093",
-                "yaw": 180,
-                "pitch": -5,
-                "label": "まえ"
+                "yaw": 5.7,
+                "pitch": -17,
+                "label": "まえ",
+                "labelAuto": true
               },
               {
                 "from": "a-p094",
                 "to": "a-p095",
-                "yaw": 0,
-                "pitch": -5,
-                "label": "つぎ"
+                "yaw": -173.8,
+                "pitch": -8.5,
+                "label": "つぎ",
+                "labelAuto": true
               },
               {
                 "from": "a-p095",
                 "to": "a-p094",
-                "yaw": 180,
-                "pitch": -5,
-                "label": "まえ"
+                "yaw": 81.1,
+                "pitch": -5.1,
+                "label": "まえ",
+                "labelAuto": true
               }
             ],
             "initialView": {
@@ -256,22 +236,6 @@
       "width": 2048,
       "height": 1024,
       "src": "samples/pano/pano-086.jpg"
-    },
-    "a-p087": {
-      "kind": "image",
-      "mime": "image/jpeg",
-      "name": "pano-087.jpg",
-      "width": 2048,
-      "height": 1024,
-      "src": "samples/pano/pano-087.jpg"
-    },
-    "a-p088": {
-      "kind": "image",
-      "mime": "image/jpeg",
-      "name": "pano-088.jpg",
-      "width": 2048,
-      "height": 1024,
-      "src": "samples/pano/pano-088.jpg"
     },
     "a-p089": {
       "kind": "image",

@@ -15,8 +15,6 @@ const FILES = [
   'samples/pano/pano-080.jpg',
   'samples/pano/pano-083.jpg',
   'samples/pano/pano-086.jpg',
-  'samples/pano/pano-087.jpg',
-  'samples/pano/pano-088.jpg',
   'samples/pano/pano-089.jpg',
   'samples/pano/pano-091.jpg',
   'samples/pano/pano-092.jpg',

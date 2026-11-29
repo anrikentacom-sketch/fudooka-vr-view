@@ -12,8 +12,6 @@ export const PANO_SAMPLES = [
   { group: '情報学習室の中（教科研究棟3階）', src: 'samples/pano/pano-076.jpg', name: '情報学習室の中（写真076）', width: 2048, height: 1024 },
   { group: '情報学習室の中（教科研究棟3階）', src: 'samples/pano/pano-077.jpg', name: 'パソコンの部屋（窓の前の柱）（写真077）', width: 2048, height: 1024 },
   { group: '情報学習室の中（教科研究棟3階）', src: 'samples/pano/pano-080.jpg', name: '情報学習室の中（写真080）', width: 2048, height: 1024 },
-  { group: '3階の廊下（エレベーター〜情報学習室の前）', src: 'samples/pano/pano-087.jpg', name: '窓ぎわのソファがある廊下（写真087）', width: 2048, height: 1024 },
-  { group: '3階の廊下（エレベーター〜情報学習室の前）', src: 'samples/pano/pano-088.jpg', name: '洗面所がある廊下（写真088）', width: 2048, height: 1024 },
   { group: '3階の廊下（エレベーター〜情報学習室の前）', src: 'samples/pano/pano-089.jpg', name: '赤いベンチがある廊下（写真089）', width: 2048, height: 1024 },
   { group: '3階の廊下（エレベーター〜情報学習室の前）', src: 'samples/pano/pano-091.jpg', name: '窓の外に校舎が見える廊下（写真091）', width: 2048, height: 1024 },
   { group: '3階の廊下（エレベーター〜情報学習室の前）', src: 'samples/pano/pano-092.jpg', name: '緑の黒板がある廊下（写真092）', width: 2048, height: 1024 },
