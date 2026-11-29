@@ -173,7 +173,9 @@ export const SPOT_TYPES = {
             }, 'ストリートビューをつくる（矢印を置く）'),
             el('p', { class: 'hint' }, linkCount(spot)
               ? `いま置いてある矢印：${linkCount(spot)}こ。写真の中の矢印をタップして進めます。`
-              : '写真の中に矢印を置くと、矢印をタップして、つぎの写真へ進めます。')),
+              : '写真の中に矢印を置くと、矢印をタップして、つぎの写真へ進めます。'),
+            el('p', { class: 'hint' }, '写真を並べて矢印でつなぐなら、',
+              el('a', { href: 'streetview.html' }, '「ストリートビューをつくる」の画面'), 'のほうがかんたんです。')),
           seriesList));
     },
     open(spot, ctx) {

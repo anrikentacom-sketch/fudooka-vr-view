@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>ストリートビューをつくる｜つなぐマップ360</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="streetview.css">
+<!-- three.js はこのフォルダの lib/ に入れたものを使う（外部CDNは使わない） -->
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js" } }
+</script>
+</head>
+<body>
+
+<!-- ============ はじめの画面 ============ -->
+<main id="screen-start" class="screen">
+  <div class="st-start">
+    <h1>ストリートビューをつくる</h1>
+    <p class="lead">360度写真を歩く順に並べて、矢印でつなごう。</p>
+    <ol class="st-steps-intro" aria-label="4つのステップ">
+      <li><b>①</b> 写真をならべる</li>
+      <li><b>②</b> 矢印をおく</li>
+      <li><b>③</b> 歩いてみる</li>
+      <li><b>④</b> 保存する</li>
+    </ol>
+    <div class="btn-col">
+      <!-- 自動保存があるときだけ出る。いちばん上で目立たせる -->
+      <div id="local-box" class="local-box" hidden>
+        <button id="btn-open-local" class="btn primary big" type="button">続きから（この iPad の自動保存）</button>
+        <p id="local-note" class="hint"></p>
+      </div>
+      <button id="btn-new" class="btn primary big" type="button">新しくつくる</button>
+      <button id="btn-open-file" class="btn big" type="button">続きから（保存したファイルを選ぶ）</button>
+      <button id="btn-walk" class="btn big" type="button">見本を歩いてみる</button>
+    </div>
+    <p id="start-msg" class="msg" role="status"></p>
+    <p class="st-maplink"><a id="link-map" href="index.html">地図に360度を置く（つなぐマップ360）へ</a></p>
+  </div>
+</main>
+
+<!-- ============ つくる画面（4つのステップ） ============ -->
+<section id="screen-edit" class="screen" hidden>
+  <header class="st-top">
+    <button id="st-home" class="btn st-home" type="button">← はじめの画面</button>
+    <nav id="st-tabs" class="st-tabs" aria-label="ステップ">
+      <button class="btn st-tab" type="button" data-step="1" aria-label="ステップ1 写真をならべる"><span class="st-tab-no">①</span>写真<span class="st-ok" aria-hidden="true" hidden> ✓</span></button>
+      <button class="btn st-tab" type="button" data-step="2" aria-label="ステップ2 矢印をおく"><span class="st-tab-no">②</span>矢印<span class="st-ok" aria-hidden="true" hidden> ✓</span></button>
+      <button class="btn st-tab" type="button" data-step="3" aria-label="ステップ3 歩いてみる"><span class="st-tab-no">③</span>歩く<span class="st-ok" aria-hidden="true" hidden> ✓</span></button>
+      <button class="btn st-tab" type="button" data-step="4" aria-label="ステップ4 保存する"><span class="st-tab-no">④</span>保存<span class="st-ok" aria-hidden="true" hidden> ✓</span></button>
+    </nav>
+    <span id="st-save" class="st-save" role="status"></span>
+  </header>
+  <p id="st-todo" class="st-todo"><b>やること：</b><span id="st-todo-text"></span></p>
+
+  <div class="st-body">
+
+    <!-- ---- ステップ① 写真をならべる ---- -->
+    <section id="step1" class="st-step" aria-label="ステップ1 写真をならべる">
+      <div id="s1-empty" class="st-empty" hidden>
+        <p><b>まだ写真がありません。</b></p>
+        <label class="st-title-field">題名
+          <input id="s1-title" type="text" maxlength="40" autocomplete="off" placeholder="例：3班 廊下">
+        </label>
+        <button id="s1-add-sample" class="btn primary big" type="button">見本の写真から足す</button>
+        <button id="s1-add-file" class="btn big" type="button">この iPad の写真・ファイルから足す</button>
+        <button id="s1-practice" class="btn big" type="button"></button>
+      </div>
+      <div id="s1-scroll" class="st-scroll" hidden>
+        <ol id="photo-list" class="photo-list"></ol>
+      </div>
+      <div class="st-bar">
+        <span id="s1-count" class="st-bar-text"></span>
+        <button id="s1-main" class="btn primary big st-main" type="button"></button>
+      </div>
+    </section>
+
+    <!-- ---- ステップ②③ 写真の中に矢印をおく／歩いてみる（360度ビューは共通） ---- -->
+    <section id="view-panel" class="st-step" aria-label="ステップ2・3 矢印をおく・歩いてみる" hidden>
+      <div id="s2-empty" class="st-empty" hidden>
+        <p id="s2-empty-text"><b>写真が2枚いるよ。</b>矢印は、写真と写真をつなぐものです。</p>
+        <button id="s2-empty-go" class="btn primary big" type="button">① 写真をならべる へ</button>
+      </div>
+      <div id="view-main" class="st-viewmain">
+        <div class="st-viewhead">
+          <span id="s2-counter" class="st-counter" aria-live="polite"></span>
+          <span id="s2-progress" class="st-progress"></span>
+        </div>
+        <div id="st-stage" class="st-stage">
+          <div id="st-host"></div>
+          <div id="st-coach" class="st-coach" hidden aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="22" cy="18" r="8" stroke-dasharray="3 5"/>
+              <circle cx="22" cy="18" r="14" stroke-dasharray="2 7"/>
+              <path d="M22 16v22l-6-5c-2-2-5 0-3 3l9 12c2 3 4 4 8 4h8c5 0 8-3 8-8V34c0-2-3-2-3 0v-3c0-2-3-2-3 0v-2c0-2-3-2-3 0v-3c0-2-3-2-3 0V16c0-3-6-3-6 0z" fill="rgba(0,0,0,.35)"/>
+            </svg>
+            <span>進みたい方向をタップ</span>
+          </div>
+          <p id="st-loading" class="pano-loading" role="status" hidden>写真を読みこんでいます…</p>
+          <p id="st-msg" class="st-msg" role="status" hidden></p>
+        </div>
+        <div id="s2-arrows-row" class="st-arrows-row">
+          <span class="st-arrows-lbl">この写真の矢印：</span>
+          <span id="s2-arrows" class="st-arrows"></span>
+        </div>
+
+        <!-- ステップ②の下の帯 -->
+        <div id="s2-bottom" class="st-bottom">
+          <div id="s2-normal">
+            <div class="st-strip-row">
+              <button id="s2-prev" class="btn" type="button">◀ まえの写真</button>
+              <div id="s2-strip" class="st-strip" role="group" aria-label="写真の一覧。押すとその写真へ移ります"></div>
+            </div>
+          </div>
+          <div id="s2-selected" hidden>
+            <p id="s2-sel-text" class="st-sel-text"></p>
+            <div id="s2-dest" class="st-strip" role="group" aria-label="行き先の写真。押すと行き先が変わります"></div>
+            <div class="st-ctl-row">
+              <button id="s2-del" class="btn danger" type="button">この矢印を消す</button>
+              <button id="s2-rename" class="btn" type="button">名前を変える</button>
+              <button id="s2-unsel" class="btn" type="button">選ぶのをやめる</button>
+              <span class="st-sel-hint">矢印をなぞると、場所を直せます</span>
+            </div>
+          </div>
+          <!-- 主ボタンは、矢印を選んでいるときも出しておく（置いたあと、そのまま「つぎの写真へ」を押せるように） -->
+          <div class="st-ctl-row">
+            <span id="s2-opts" class="st-opts">
+              <label class="st-check"><input id="chk-back" type="checkbox"> 帰りの矢印も置く</label>
+              <button id="s2-center" class="btn" type="button">画面のまんなかに置く</button>
+            </span>
+            <button id="s2-main" class="btn primary big st-main" type="button"></button>
+          </div>
+        </div>
+
+        <!-- ステップ③の下の帯 -->
+        <div id="s3-bottom" class="st-bottom" hidden>
+          <div class="st-ctl-row">
+            <button id="s3-gyro" class="btn" type="button" aria-pressed="false">傾きで見る</button>
+            <button id="s3-start" class="btn" type="button">スタートにもどる</button>
+            <button id="s3-fix" class="btn" type="button">この写真の矢印を直す</button>
+            <button id="s3-setview" class="btn" type="button" hidden>いまの向きをスタートの向きにする</button>
+          </div>
+          <div class="st-ctl-row">
+            <button id="s3-prev" class="btn" type="button">◀ まえの写真</button>
+            <button id="s3-next" class="btn" type="button">つぎの写真 ▶</button>
+            <button id="s3-main" class="btn primary big st-main" type="button">④ 保存する へ進む ▶</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---- ステップ④ 保存する ---- -->
+    <section id="step4" class="st-step" aria-label="ステップ4 保存する" hidden>
+      <div class="st-scroll">
+        <div class="st-save-card">
+          <label class="st-title-field">題名
+            <input id="doc-title" type="text" maxlength="40" autocomplete="off" placeholder="例：3班 廊下（エレベーター〜情報学習室）">
+          </label>
+          <label class="st-title-field">なまえ（班など）
+            <input id="doc-author" type="text" maxlength="40" autocomplete="off" placeholder="例：3班 Aペア">
+          </label>
+          <div class="st-summary" aria-label="このストリートビューの中身">
+            <b>この ストリートビュー</b>
+            <span id="s4-sum1"></span>
+            <span id="s4-sum2"></span>
+          </div>
+          <p class="hint">この iPad の中には、自動で保存されています。ほかの iPad や先生に渡すときは、ファイルにも残してね。</p>
+          <p id="s4-warn" class="st-warn" role="status" hidden>ファイルに残していない変更があります</p>
+          <button id="s4-main" class="btn primary big st-main" type="button">ファイルにも残す（JSON）</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 没入表示（傾きで見る）：右上の × だけ。押すとステップ③のふつうの表示にもどる -->
+  <button id="st-x" class="pano-x" type="button" aria-label="歩くのを終わって、もとの画面にもどる">×</button>
+  <p id="st-hint" class="pano-hint" role="status" hidden></p>
+</section>
+
+<!-- ============ 写真を選ぶ窓 ============ -->
+<dialog id="dlg-photos" aria-labelledby="ph-title">
+  <div class="ph-head">
+    <h3 id="ph-title">写真を足す</h3>
+    <button id="ph-cancel" class="btn" type="button">選ぶのをやめる</button>
+  </div>
+  <p id="ph-todo" class="hint"><b>足したい写真を、歩く順にタップしよう</b></p>
+  <div class="ph-tabs" role="tablist">
+    <button id="ph-tab-sample" class="btn" type="button" role="tab" aria-selected="true">見本の写真</button>
+    <button id="ph-tab-file" class="btn" type="button" role="tab" aria-selected="false">この iPad の写真・ファイル</button>
+  </div>
+  <div id="ph-sample" class="ph-pane" role="tabpanel"></div>
+  <div id="ph-file" class="ph-pane" role="tabpanel" hidden>
+    <button id="ph-choose" class="btn primary big" type="button">写真・ファイルを選ぶ（何枚でも）</button>
+    <p class="hint">魚眼2枚（Insta360 の写真を JPEG にしたもの）も、そのまま選べます。自動で360度写真に変えます。</p>
+    <ol id="ph-progress" class="ph-progress" aria-live="polite"></ol>
+    <button id="ph-stop" class="btn" type="button" hidden>取り込みをやめる（済んだ写真は残す）</button>
+  </div>
+  <div id="ph-foot" class="ph-foot">
+    <span id="ph-count" class="st-bar-text">えらんだ写真：0枚</span>
+    <button id="ph-add" class="btn primary big" type="button" disabled>えらんだ 0 枚を足す</button>
+  </div>
+</dialog>
+
+<!-- 文字を入れる（写真の名前・矢印の名前） -->
+<dialog id="dlg-text">
+  <form id="text-form" method="dialog">
+    <h3 id="text-title"></h3>
+    <p id="text-note" class="hint"></p>
+    <input id="text-input" type="text" maxlength="20" autocomplete="off">
+    <div id="text-extra" class="btn-col" style="margin-top:12px" hidden></div>
+    <div class="dlg-actions" style="gap:8px">
+      <button id="text-cancel" class="btn" type="button">名前を変えない</button>
+      <button id="text-ok" class="btn primary" type="submit">この名前にする</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 汎用の質問・お知らせ -->
+<dialog id="dlg-ask">
+  <h3 id="ask-title"></h3>
+  <p id="ask-msg"></p>
+  <div id="ask-buttons" class="btn-col"></div>
+</dialog>
+
+<div id="toast" class="toast st-toast" role="status" hidden>
+  <span id="toast-text"></span>
+  <button id="toast-undo" class="btn" type="button" hidden>取り消す</button>
+</div>
+
+<input id="file-photos" type="file" accept="image/*" multiple hidden>
+<input id="file-json" type="file" accept=".json,application/json" hidden>
+
+<script type="module" src="streetview.js"></script>
+</body>
+</html>

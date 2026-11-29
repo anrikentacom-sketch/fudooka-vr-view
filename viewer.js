@@ -108,6 +108,7 @@ export class PanoViewer {
     this.ids = Array.isArray(hooks.ids) ? hooks.ids.slice() : [];
     this.links = Array.isArray(hooks.links) ? hooks.links : [];
     this.onArrow = hooks.onArrow || null;
+    this.onArrowMove = hooks.onArrowMove || null;   // 動かせる矢印（setDraggable）をなぞったとき onArrowMove(link, final)
     this.onError = hooks.onError || (() => {});
     this.onIndex = hooks.onIndex || (() => {});
     this.onLoading = hooks.onLoading || (() => {});
@@ -148,6 +149,58 @@ export class PanoViewer {
   }
   /** いまの写真から出ている（見える）矢印の links の並び */
   visibleLinks() { return this.arrows.map((a) => a.userData.link); }
+  /** 矢印の絵（スプライト）を、link の yaw/pitch の位置に置く */
+  _placeArrow(sp, l) {
+    const y = l.yaw * DEG, p = Math.max(-89, Math.min(89, l.pitch)) * DEG;
+    sp.position.set(Math.cos(p) * Math.sin(y), Math.sin(p), -Math.cos(p) * Math.cos(y)).multiplyScalar(ARROW_R);
+  }
+  /** カメラの向き・画角・縦横比を、いまの canvas の大きさに合わせる（画面の点と向きを行き来する計算の前に呼ぶ） */
+  _syncCamera(rect) {
+    this._applyCamera();
+    this.camera.fov = this.fov; this.camera.aspect = rect.width / rect.height;
+    this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
+  }
+
+  // ---- つくる画面で使う足し算（今の呼び出し方は変えない） ----
+  /** 画面の点（clientX/Y）→ 向き { yaw, pitch }（度。右が正・上が正。getView() と同じ）。canvas が見えていなければ null */
+  screenToYawPitch(cx, cy) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    this._syncCamera(rect);
+    const nx = ((cx - rect.left) / rect.width) * 2 - 1, ny = -(((cy - rect.top) / rect.height) * 2 - 1);
+    const d = new THREE.Vector3(nx, ny, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
+    // 矢印を置く式 x = cos p·sin y, z = −cos p·cos y の逆
+    const pitch = Math.asin(Math.max(-1, Math.min(1, d.y))) / DEG;
+    let yaw = Math.atan2(d.x, -d.z) / DEG;
+    yaw = Math.round(yaw * 10) / 10;
+    return { yaw, pitch: Math.max(-85, Math.min(85, Math.round(pitch * 10) / 10)) };
+  }
+  /** link の矢印が、いま画面のどこにあるか { x, y（clientX/Y）, front（前にあるか） }。いまの写真に無ければ null */
+  linkToScreen(link) {
+    const sp = this.arrows.find((a) => a.userData.link === link);
+    const rect = this.canvas.getBoundingClientRect();
+    if (!sp || !rect.width || !rect.height) return null;
+    this._syncCamera(rect);
+    const dir = this.camera.getWorldDirection(new THREE.Vector3());
+    const v = sp.position.clone().project(this.camera);
+    return { x: rect.left + (v.x + 1) / 2 * rect.width, y: rect.top + (1 - v.y) / 2 * rect.height, front: dir.dot(sp.position) > 0 };
+  }
+  /** 見る向きを変える（傾き中は何もしない） */
+  setView({ yaw, pitch, fov } = {}) {
+    if (this.gyro) return;
+    if (typeof yaw === 'number') this.yaw = yaw * DEG;
+    if (typeof pitch === 'number') this.pitch = Math.max(-85, Math.min(85, pitch)) * DEG;
+    if (typeof fov === 'number') this.fov = Math.min(100, Math.max(30, fov));
+  }
+  /** 矢印のほうへ向きを変える（矢印の下の名前の札も見えるよう、上下は矢印の半分だけ） */
+  lookAtLink(link) {
+    if (!link) return;
+    this.setView({ yaw: link.yaw, pitch: (typeof link.pitch === 'number' ? link.pitch : 0) / 2 });
+  }
+  /** 画面の点にある矢印の link（無ければ null）。_hitArrow を外から呼べるようにしたもの */
+  hitArrowAt(cx, cy) { return this._hitArrow(cx, cy); }
+  /** なぞって動かしてよい矢印を決める（null で、動かせる矢印なし）。動かしている間は hooks.onArrowMove(link, final) が呼ばれる */
+  setDraggable(link) { this.dragLink = link || null; }
   _disposeArrows() {
     for (const a of this.arrows) {
       this.scene.remove(a);
@@ -168,8 +221,7 @@ export class PanoViewer {
       const tex = new THREE.CanvasTexture(drawArrowCanvas(l.label, l === this.selectedLink));
       tex.colorSpace = THREE.SRGBColorSpace;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
-      const y = l.yaw * DEG, p = Math.max(-89, Math.min(89, l.pitch)) * DEG;
-      sp.position.set(Math.cos(p) * Math.sin(y), Math.sin(p), -Math.cos(p) * Math.cos(y)).multiplyScalar(ARROW_R);
+      this._placeArrow(sp, l);
       sp.scale.set(ARROW_W, ARROW_H, 1);
       sp.center.set(0.5, 1 - 128 / 360);   // 円の中心を、指定の向きに合わせる
       sp.renderOrder = 10;
@@ -212,7 +264,7 @@ export class PanoViewer {
   // ---- 写真（テクスチャ）のキャッシュ：いま表示中＋前後1枚ずつまで。それ以外は dispose ----
   _clearAll() {
     this._disposeArrows();
-    this.ids = []; this.links = []; this.selectedLink = null;
+    this.ids = []; this.links = []; this.selectedLink = null; this.dragLink = null;
     this.token = (this.token || 0) + 1;   // 読みこみ中の古い要求を無効にする
     this.keep = new Set();
     for (const t of (this.cache || new Map()).values()) t.dispose();
@@ -374,6 +426,15 @@ export class PanoViewer {
         this.gesture = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, fov0: this.fov };
       } else if (this.ptrs.size === 1) {
         this.gesture = { type: 'drag', moved: false };
+        // 動かしてよい矢印（setDraggable）の上から始めたときだけ、見回しではなく「矢印を動かす」にする
+        if (this.dragLink && this.onArrowMove && this._hitArrow(e.clientX, e.clientY) === this.dragLink) {
+          const q = this.screenToYawPitch(e.clientX, e.clientY);
+          if (q) {
+            let dy = this.dragLink.yaw - q.yaw;
+            dy = ((dy + 540) % 360) - 180;   // -180〜180 に
+            this.gesture = { type: 'arrow', moved: false, link: this.dragLink, dyaw: dy, dpitch: this.dragLink.pitch - q.pitch };
+          }
+        }
       }
     });
     c.addEventListener('pointermove', (e) => {
@@ -385,6 +446,20 @@ export class PanoViewer {
         const [a, b] = [...this.ptrs.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
         this.fov = Math.min(100, Math.max(30, this.gesture.fov0 * this.gesture.d0 / d));
+      } else if (this.gesture.type === 'arrow') {
+        if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 6) this.gesture.moved = true;
+        if (this.gesture.moved) {
+          const g = this.gesture, q = this.screenToYawPitch(e.clientX, e.clientY);
+          if (q) {
+            let yaw = q.yaw + g.dyaw;
+            yaw = ((yaw + 540) % 360) - 180;
+            g.link.yaw = Math.round(yaw * 10) / 10;
+            g.link.pitch = Math.max(-85, Math.min(85, Math.round((q.pitch + g.dpitch) * 10) / 10));
+            const sp = this.arrows.find((a) => a.userData.link === g.link);
+            if (sp) this._placeArrow(sp, g.link);   // 絵の位置だけ動かす（毎回作りなおさない）
+            if (this.onArrowMove) this.onArrowMove(g.link, false);
+          }
+        }
       } else if (this.gesture.type === 'drag') {
         if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 6) this.gesture.moved = true;
         const k = (this.fov * DEG) / Math.max(1, this.host.clientHeight); // 1px あたりの角度
@@ -401,10 +476,13 @@ export class PanoViewer {
       if (!p) return;
       this.ptrs.delete(e.pointerId);
       const g = this.gesture;
-      if (g && g.type === 'drag' && !g.moved && performance.now() - p.t < 400 && e.type === 'pointerup') {
+      if (g && g.type === 'arrow') {
+        if (g.moved) { if (this.onArrowMove) this.onArrowMove(g.link, e.type === 'pointerup'); }
+        else if (performance.now() - p.t < 400 && e.type === 'pointerup') { e.svArrow = true; this._arrowTapped(g.link); }
+      } else if (g && g.type === 'drag' && !g.moved && performance.now() - p.t < 400 && e.type === 'pointerup') {
         // なぞらずに軽く触れたときだけ、矢印を押したことにする。矢印があたったら、画面の右・左タップなどより優先
         const hit = this._hitArrow(e.clientX, e.clientY);
-        if (hit) { e.svArrow = true; this._arrowTapped(hit); } else this.onTap();
+        if (hit) { e.svArrow = true; this._arrowTapped(hit); } else this.onTap(e.clientX, e.clientY);
       }
       this.gesture = this.ptrs.size === 1 ? { type: 'drag', moved: true } : null;
     };

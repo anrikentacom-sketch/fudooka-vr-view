@@ -77,10 +77,22 @@ textarea { min-height: 84px; resize: vertical; }
 .msg { min-height: 1.5em; margin: 12px 0 0; color: var(--text); }
 
 /* ---- スタート ---- */
-#screen-start { align-items: center; justify-content: center; overflow-y: auto; }
-.start-card { width: min(560px, 92vw); padding: 24px 0; }
-.start-card h1 { font-size: 34px; margin-bottom: 8px; }
+#screen-start { overflow-y: auto; }
+/* 2枚のカード（地図につなぐ／ストリートビューをつくる）：同じ幅・同じ高さ。縦向きは上下に重ねる */
+.start-wrap { width: min(1060px, 94vw); padding: 24px 0; margin: auto; }
+.start-wrap h1 { font-size: 34px; margin-bottom: 8px; }
+.start-cards { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 20px; align-items: stretch; }
+@media (orientation: portrait) { .start-cards { grid-template-columns: 1fr; } }
+.start-card { display: flex; flex-direction: column; gap: 10px; padding: 20px; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; }
+.start-card h2 { font-size: 24px; }
+.start-card .card-text { margin: 0 0 6px; color: var(--muted); }
+.start-card .btn-col { margin-top: auto; }
+.card-icon { width: 64px; height: 64px; flex: none; }
+.card-icon .c1 { stroke: var(--primary); }
+.card-icon .c2 { stroke: var(--accent); }
+.start-extra { margin-top: 16px; }
 .lead { color: var(--muted); margin: 0 0 24px; }
+a.btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 
 /* ---- 上のバー ---- */
 .topbar {
@@ -247,6 +259,7 @@ dialog h3 { font-size: 20px; margin-bottom: 8px; }
 .sv-box { margin-top: 12px; }
 .sv-box > .btn { width: 100%; }
 .sv-box > .hint { margin-top: 6px; }
+.sv-box .hint a { color: var(--primary); font-weight: 600; }
 /* 画面の中央の十字（白い線に黒い縁：明るい写真でも暗い写真でも見える） */
 .sv-cross { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; pointer-events: none; z-index: 1; }
 .sv-cross::before, .sv-cross::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.75); border-radius: 1px; }

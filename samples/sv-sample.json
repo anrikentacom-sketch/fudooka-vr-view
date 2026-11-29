@@ -1,0 +1,47 @@
+{
+  "format": "fudooka-vr-streetview",
+  "version": 1,
+  "title": "3階の廊下（見本・順番は仮）",
+  "author": "見本",
+  "createdAt": "2026-11-29T20:00:00+09:00",
+  "updatedAt": "2026-11-29T20:00:00+09:00",
+  "tour": {
+    "photos": [
+      { "assetId": "a-p087", "name": "" },
+      { "assetId": "a-p088", "name": "" },
+      { "assetId": "a-p089", "name": "" },
+      { "assetId": "a-p091", "name": "" },
+      { "assetId": "a-p092", "name": "" },
+      { "assetId": "a-p093", "name": "" },
+      { "assetId": "a-p094", "name": "" },
+      { "assetId": "a-p095", "name": "" }
+    ],
+    "links": [
+      { "from": "a-p087", "to": "a-p088", "yaw": 0, "pitch": -5, "label": "つぎ", "labelAuto": true },
+      { "from": "a-p088", "to": "a-p087", "yaw": 180, "pitch": -5, "label": "まえ", "labelAuto": true },
+      { "from": "a-p088", "to": "a-p089", "yaw": 0, "pitch": -5, "label": "つぎ", "labelAuto": true },
+      { "from": "a-p089", "to": "a-p088", "yaw": 180, "pitch": -5, "label": "まえ", "labelAuto": true },
+      { "from": "a-p089", "to": "a-p091", "yaw": 0, "pitch": -5, "label": "つぎ", "labelAuto": true },
+      { "from": "a-p091", "to": "a-p089", "yaw": 180, "pitch": -5, "label": "まえ", "labelAuto": true },
+      { "from": "a-p091", "to": "a-p092", "yaw": 0, "pitch": -5, "label": "つぎ", "labelAuto": true },
+      { "from": "a-p092", "to": "a-p091", "yaw": 180, "pitch": -5, "label": "まえ", "labelAuto": true },
+      { "from": "a-p092", "to": "a-p093", "yaw": 0, "pitch": -5, "label": "つぎ", "labelAuto": true },
+      { "from": "a-p093", "to": "a-p092", "yaw": 180, "pitch": -5, "label": "まえ", "labelAuto": true },
+      { "from": "a-p093", "to": "a-p094", "yaw": 0, "pitch": -5, "label": "つぎ", "labelAuto": true },
+      { "from": "a-p094", "to": "a-p093", "yaw": 180, "pitch": -5, "label": "まえ", "labelAuto": true },
+      { "from": "a-p094", "to": "a-p095", "yaw": 0, "pitch": -5, "label": "つぎ", "labelAuto": true },
+      { "from": "a-p095", "to": "a-p094", "yaw": 180, "pitch": -5, "label": "まえ", "labelAuto": true }
+    ],
+    "initialView": { "yaw": 0, "pitch": 0, "fov": 75 }
+  },
+  "assets": {
+    "a-p087": { "kind": "image", "mime": "image/jpeg", "name": "pano-087.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-087.jpg" },
+    "a-p088": { "kind": "image", "mime": "image/jpeg", "name": "pano-088.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-088.jpg" },
+    "a-p089": { "kind": "image", "mime": "image/jpeg", "name": "pano-089.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-089.jpg" },
+    "a-p091": { "kind": "image", "mime": "image/jpeg", "name": "pano-091.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-091.jpg" },
+    "a-p092": { "kind": "image", "mime": "image/jpeg", "name": "pano-092.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-092.jpg" },
+    "a-p093": { "kind": "image", "mime": "image/jpeg", "name": "pano-093.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-093.jpg" },
+    "a-p094": { "kind": "image", "mime": "image/jpeg", "name": "pano-094.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-094.jpg" },
+    "a-p095": { "kind": "image", "mime": "image/jpeg", "name": "pano-095.jpg", "width": 2048, "height": 1024, "src": "samples/pano/pano-095.jpg" }
+  }
+}
