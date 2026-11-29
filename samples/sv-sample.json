@@ -3,8 +3,8 @@
  "version": 1,
  "title": "3階の廊下を歩く（見本）",
  "author": "",
- "createdAt": "2026-11-29T11:57:34.637Z",
- "updatedAt": "2026-11-29T11:59:55.497Z",
+ "createdAt": "2026-11-29T12:06:46.365Z",
+ "updatedAt": "2026-11-29T12:08:32.092Z",
  "tour": {
   "photos": [
    {
@@ -47,8 +47,8 @@
      "y": 0.538
     },
     "view": {
-     "yaw": 177.8,
-     "pitch": -0.1,
+     "yaw": 182.9,
+     "pitch": -1.2,
      "fov": 75
     }
    },
@@ -60,8 +60,8 @@
      "y": 0.538
     },
     "view": {
-     "yaw": 263.4,
-     "pitch": 0.8,
+     "yaw": 255.4,
+     "pitch": -0.9,
      "fov": 75
     }
    }
@@ -146,11 +146,24 @@
     "pitch": -5.1,
     "label": "まえ",
     "labelAuto": true
+   },
+   {
+    "from": "a-p092",
+    "to": "a-p089",
+    "yaw": -116.3,
+    "pitch": -15.9,
+    "label": "1枚目へ",
+    "labelAuto": true,
+    "arrive": {
+     "yaw": -116.3,
+     "pitch": 0,
+     "how": "forward"
+    }
    }
   ],
   "initialView": {
-   "yaw": 0,
-   "pitch": 0,
+   "yaw": 83.1,
+   "pitch": 3.2,
    "fov": 75
   },
   "plan": {

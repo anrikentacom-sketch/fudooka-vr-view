@@ -108,11 +108,24 @@
                 "pitch": -5.1,
                 "label": "まえ",
                 "labelAuto": true
+              },
+              {
+                "from": "a-p092",
+                "to": "a-p089",
+                "yaw": -116.3,
+                "pitch": -15.9,
+                "label": "1枚目へ",
+                "labelAuto": true,
+                "arrive": {
+                  "yaw": -116.3,
+                  "pitch": 0,
+                  "how": "forward"
+                }
               }
             ],
             "initialView": {
-              "yaw": 0,
-              "pitch": 0,
+              "yaw": 83.1,
+              "pitch": 3.2,
               "fov": 75
             }
           }
