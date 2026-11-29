@@ -274,6 +274,18 @@
           <p class="hint">この iPad の中には、自動で保存されています。ほかの iPad や先生に渡すときは、ファイルにも残してね。</p>
           <p id="s4-warn" class="st-warn" role="status" hidden>ファイルに残していない変更があります</p>
           <button id="s4-main" class="btn primary big st-main" type="button">ファイルにも残す（JSON）</button>
+          <p class="hint"><small>ダウンロードできない場所（アーティファクトなど）では、「JSON をコピーする」を使ってね。</small></p>
+          <p id="s4-dl-note" class="hint" role="status" hidden><small>ダウンロードが止められたときは、下の「JSON をコピーする」を使ってね。</small></p>
+          <div class="jx-box">
+            <button id="jx-copy" class="btn" type="button">JSON をコピーする</button>
+            <button id="jx-show" class="btn" type="button" aria-expanded="false">文字で見る（長押しでコピー）</button>
+            <p id="jx-msg" class="hint jx-msg" role="status" hidden></p>
+            <div id="jx-view" class="jx-view" hidden>
+              <label class="jx-opt"><input id="jx-heavy" type="checkbox"> 写真も入れる（重い）</label>
+              <p id="jx-size" class="hint"><small></small></p>
+              <textarea id="jx-text" class="jx-text" readonly rows="8" aria-label="JSON の文字（タップで全部えらびます）"></textarea>
+            </div>
+          </div>
           <!-- 点検：保存のボタンを下へ押しやらないよう、保存のボタンの下に置く -->
           <div id="s4-inspect" class="st-inspect" aria-label="点検する">
             <b>点検する（保存の前に見ておくと安心）</b>

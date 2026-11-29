@@ -146,6 +146,14 @@ a.btn { display: flex; align-items: center; justify-content: center; text-align:
 .statusbar .save-note { font-size: 12px; }
 .local-box { display: flex; flex-direction: column; gap: 6px; }
 .local-box .hint { font-size: 13px; text-align: center; }
+/* JSON をコピーする／文字で見る（ダウンロードできない場所用。地図ツールとストリートビューで共通） */
+.jx-box { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.jx-box .btn { min-height: 44px; }
+.jx-box .jx-msg, .jx-box .jx-view { flex-basis: 100%; }
+.jx-box .jx-view[hidden], .jx-box .jx-msg[hidden] { display: none; }
+.jx-opt { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
+.jx-opt input { width: 24px; height: 24px; }
+.jx-text { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, Menlo, monospace; min-height: 140px; }
 
 @media (orientation: portrait) {
   .edit-body { flex-direction: column; }

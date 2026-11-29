@@ -275,6 +275,50 @@ function saveFlow() {
   if (!doc) return;
   pruneAssets(doc);
   downloadDoc(doc);
+  const n = $('#jx-dl-note'); if (n) n.hidden = false;   // ダウンロードできたかは分からないので、案内を常に出す
+}
+
+// ---- JSON をコピーする／文字で見る（ダウンロードが止められる場所用） ----
+/** 軽い版：配置だけ（見本の src 参照は残し、取り込み写真の data は外す）。重い版：まるごと */
+function jsonText(heavy) {
+  const out = { ...doc, updatedAt: nowIso(), assets: { ...doc.assets } };
+  pruneAssets(out);
+  if (!heavy) {
+    for (const [id, a] of Object.entries(out.assets)) {
+      if (a && typeof a === 'object' && 'data' in a) { const { data, ...rest } = a; out.assets[id] = rest; }
+    }
+  }
+  return JSON.stringify(out, null, 1);
+}
+function jxShowText() {
+  const heavy = $('#jx-heavy').checked;
+  const s = jsonText(heavy);
+  $('#jx-text').value = s;
+  $('#jx-size small').textContent = `${heavy ? '写真も入れた版' : '写真は入れない版（配置だけ）'}：約 ${s.length >= 1048576 ? (s.length / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(s.length / 1024)) + ' KB'}`;
+  $('#jx-view').hidden = false;
+  $('#jx-show').setAttribute('aria-expanded', 'true');
+}
+function jxSelectAll() { const ta = $('#jx-text'); ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); }
+function jxMsg(t) { const m = $('#jx-msg'); m.textContent = t; m.hidden = !t; }
+async function jxCopy() {
+  if (!doc) return;
+  const s = jsonText($('#jx-heavy').checked);
+  try {
+    await navigator.clipboard.writeText(s);
+    jxMsg('コピーしました。メモや Box、チャットに貼って渡してね');
+  } catch (_) {
+    jxShowText(); jxSelectAll();
+    jxMsg('コピーできませんでした。下の文字を長押ししてコピーしてね');
+  }
+}
+function wireJx() {
+  $('#jx-copy').onclick = jxCopy;
+  $('#jx-show').onclick = () => {
+    if (!$('#jx-view').hidden) { $('#jx-view').hidden = true; $('#jx-show').setAttribute('aria-expanded', 'false'); return; }
+    jxShowText(); jxSelectAll();
+  };
+  $('#jx-heavy').onchange = () => { jxShowText(); jxSelectAll(); };
+  $('#jx-text').addEventListener('click', jxSelectAll);
 }
 
 async function openJsonFile(file) {
@@ -992,6 +1036,7 @@ function init() {
   };
   $('#doc-title').oninput = (e) => { doc.title = e.target.value; scheduleSave(); };
   $('#edit-save').onclick = saveFlow;
+  wireJx();
   $('#edit-view').onclick = () => { startView('edit'); };
   const pickFloor = async () => {
     const id = await chooseImage('floor');
