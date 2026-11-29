@@ -1,6 +1,6 @@
 // sw.js：オフライン用。https（または localhost）のときだけ app.js・streetview.js が登録する。
 // 方針：キャッシュにあればそれを返し、裏で最新を取りに行く（次に開いたときに新しくなる）。
-const CACHE = 'tsunagu-map360-view-v9';
+const CACHE = 'tsunagu-map360-view-v10';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'map.js', 'viewer.js', 'spottypes.js', 'imageimport.js',
   'streetview.html', 'streetview.css', 'streetview.js', 'svcore.js', 'photobank.js', 'panoui.js', 'samples/sv-sample.json',

@@ -1785,7 +1785,8 @@ function onArrowTap(link) { select(link); }
 function onWalkArrow(link) {
   autoStop();
   hideEnd();
-  viewer.goToId(link.to, arriveOf(link)).then(() => {   // 「着いたときの向き」があればその向きで着く。無ければ今の向きのまま
+  // 向きの優先順：①矢印の「着いたときの向き」 ②その写真の「最初に見る向き」（この向きで始める） ③今の向きのまま
+  viewer.goToId(link.to, arriveOf(link) || photoViewOf(doc.tour, link.to)).then(() => {
     if (!ui.walked) { ui.walked = true; saveUi(); refreshChrome(); }
   }).catch(() => stageMsg('写真を読みこめませんでした。もう一度、矢印をタップしてみてね。', 4000));
 }
